@@ -217,17 +217,21 @@
 
   // Logged activities by date, as 'YYYY-MM-DD'. A date that is missing shows
   // "No logged activities", and each day only shows what was recorded: steps,
-  // weight, bmi and calories are all optional. These are sample entries for
-  // last week and this Monday, until people can record their own.
+  // weight, bmi and calories are all optional. The big cards at the top read
+  // today's entry from here too, so both places always show the same numbers.
+  // These are sample entries until people can record their own.
   const logs = {};
   [
     [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8, 22.7], [9618, 69.7], [13254, 69.6], [6891, 69.5],
     null, [17213, 69.3, 22.5, 1850],
   ].forEach((entry, i) => {
-    if (entry) logs[keyOf(addDays(sundayOf(today()), i - 7))] = { steps: entry[0], weight: entry[1], bmi: entry[2], calories: entry[3] };
+    const date = addDays(sundayOf(today()), i - 7);
+    if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2], calories: entry[3] };
   });
 
-  let picked = sundayOf(today());
+  logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5, calories: 1600 };
+
+  let picked = today();
   let openedOn = today();
 
   function weekTitle(first) {
@@ -270,6 +274,39 @@
   const CALORIE_LIMIT = 2200; // the top of the Daily Calories card
   const BMI_RANGES = [['Underweight', 18.5], ['Normal weight', 25], ['Overweight', 30], ['Obesity', Infinity]];
   const whole = n => n.toLocaleString('en-US');
+
+  // The big cards: today's steps and calories, and the latest BMI and weight.
+  function fillCards() {
+    const now = keyOf(today());
+    const { steps = 0, calories = 0 } = logs[now] || {};
+    const latest = field => Object.keys(logs).filter(k => k <= now && logs[k][field] != null).sort().map(k => logs[k][field]);
+    const note = (id, number, text) => {
+      const bold = document.createElement('b');
+      bold.textContent = whole(Math.abs(number));
+      $(id).replaceChildren(bold, text);
+    };
+    const set = (id, to, from = 0) => Object.assign($(id).dataset, { to, from });
+
+    set('card-steps', steps);
+    note('card-steps-note', steps - STEP_MARK, steps < STEP_MARK ? ' steps to the 7,000 mark' : ' steps past the 7,000 mark');
+
+    const left = CALORIE_LIMIT - calories;
+    const share = Math.min(100, calories / CALORIE_LIMIT * 100);
+    set('card-calories', calories);
+    $('card-calories-bar').style.width = share + '%';
+    $('card-calories-marker').style.left = Math.min(92, Math.max(8, share)) + '%';
+    note('card-calories-note', left, left < 0 ? ' calories over for today' : ' calories left before the end of the day');
+
+    const bmi = latest('bmi').pop() || 0;
+    set('card-bmi', bmi);
+    const range = bmi ? BMI_RANGES.findIndex(([, below]) => bmi < below) : -1;
+    [...$('card-bmi-ranges').children].forEach((row, i) => row.classList.toggle('current', i === range));
+
+    const [weight = 0, last] = latest('weight').reverse();
+    set('card-weight', weight, last || weight);
+    $('card-weight-last').textContent = last ? 'Last weight Recorded: ' + last.toFixed(1) + 'kg' : 'First weigh-in';
+  }
+  fillCards();
 
   // Fills one tile, or hides it when that day has no such record.
   function fillTile(name, value, spoken, from) {
@@ -322,6 +359,7 @@
     const many = shown.length > 2;
     tiles.classList.toggle('many', many);
     if (many) tiles.tabIndex = 0; else tiles.removeAttribute('tabindex');
+    stopGlide();
     tiles.scrollLeft = 0;
     buildLogDots(many ? shown : []);
     if (weight != null) drawTrend(recent.map(k => logs[k].weight));
@@ -335,14 +373,57 @@
       const dot = document.createElement('button');
       dot.type = 'button';
       dot.setAttribute('aria-label', 'Show ' + tile.querySelector('dt').textContent.trim());
-      dot.addEventListener('click', () => {
-        const end = tiles.scrollWidth - tiles.clientWidth;
-        tiles.scrollTo({ left: end * i / (shown.length - 1), behavior: calm.matches ? 'auto' : 'smooth' });
-      });
+      dot.addEventListener('click', () => glideTo(tileStops()[i]));
       return dot;
     }));
+    placeStops();
     markLogDot();
   }
+
+  // Where the tiles come to rest: one evenly spaced stop per dot.
+  function tileStops() {
+    const tiles = $('log-tiles');
+    const last = $('log-dots').children.length - 1;
+    const end = tiles.scrollWidth - tiles.clientWidth;
+    return Array.from({ length: last + 1 }, (_, i) => end * i / last);
+  }
+
+  // Gives the browser's own snapping the same stops, for finger swipes.
+  function placeStops() {
+    const shown = [...$('log-tiles').children].filter(tile => !tile.hidden);
+    tileStops().forEach((stop, i) => {
+      shown[i].style.scrollMarginLeft = shown[i].offsetLeft - shown[0].offsetLeft - stop + parseFloat(getComputedStyle($('log-tiles')).paddingLeft) + 'px';
+    });
+  }
+
+  let glide = 0;
+  function stopGlide() {
+    cancelAnimationFrame(glide);
+    $('log-tiles').classList.remove('gliding');
+  }
+
+  // Eases the tiles to a stop, setting off at the speed they were let go.
+  function glideTo(to, speed = 0) {
+    const tiles = $('log-tiles');
+    stopGlide();
+    const from = tiles.scrollLeft, distance = to - from;
+    if (calm.matches || Math.abs(distance) < 1) return void (tiles.scrollLeft = to);
+    tiles.classList.add('gliding');
+    const time = 480;
+    // Starting slope of the curve; over 3 it would shoot past the stop.
+    const slope = speed ? Math.min(3, Math.max(1, speed * time / distance)) : 0;
+    let start;
+    const tick = now => {
+      start ??= now;
+      const t = Math.min(1, (now - start) / time);
+      tiles.scrollLeft = from + distance * (slope * t * (1 - t) ** 2 + t * t * (3 - 2 * t));
+      if (t < 1) glide = requestAnimationFrame(tick);
+      else stopGlide();
+    };
+    glide = requestAnimationFrame(tick);
+  }
+  $('log-tiles').addEventListener('touchstart', stopGlide, { passive: true });
+  $('log-tiles').addEventListener('wheel', stopGlide, { passive: true });
 
   function markLogDot() {
     const tiles = $('log-tiles');
@@ -383,18 +464,20 @@
   }
   addEventListener('resize', () => {
     const log = logs[keyOf(picked)];
+    if (log) placeStops();
     if (log && log.weight != null) drawTrend(weighIns(picked).map(k => logs[k].weight));
   });
   pickDate(picked);
 
-  // Coming back to the app on a new day: move on from the old week if needed.
+  // Coming back to the app on a new day: move on to it unless another day was open.
   document.addEventListener('visibilitychange', () => {
     const now = today();
     if (document.hidden || +now === +openedOn) return;
-    const wasThisWeek = +sundayOf(picked) === +sundayOf(openedOn);
-    const isNewWeek = +sundayOf(now) !== +sundayOf(openedOn);
+    const wasToday = +picked === +openedOn;
     openedOn = now;
-    pickDate(wasThisWeek && isNewWeek ? sundayOf(now) : picked);
+    fillCards();
+    if (location.hash === '#home') openCards();
+    pickDate(wasToday ? now : picked);
   });
 
   // Swipe left for the week before, right for the week after. Swiping on the
@@ -416,7 +499,8 @@
     if (!e.isPrimary || e.button) return;
     const tiles = e.target.closest('.tiles');
     if (tiles && e.pointerType !== 'mouse') return; // fingers scroll the tiles natively
-    swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false, tiles, left: tiles && tiles.scrollLeft };
+    if (tiles) stopGlide();
+    swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false, tiles, left: tiles && tiles.scrollLeft, trail: [] };
   });
   week.addEventListener('pointermove', e => {
     if (!swipe || !e.isPrimary) return;
@@ -426,14 +510,28 @@
       swipe.on = swiped = true;
       week.setPointerCapture(e.pointerId);
     }
-    if (swipe.tiles) return void (swipe.tiles.scrollLeft = swipe.left - swipe.dx);
+    if (swipe.tiles) {
+      swipe.tiles.classList.add('gliding');
+      swipe.tiles.scrollLeft = swipe.left - swipe.dx;
+      swipe.trail = [...swipe.trail.filter(p => e.timeStamp - p.at < 100), { x: e.clientX, at: e.timeStamp }];
+      return;
+    }
     body.style.transform = `translateX(${swipe.dx}px)`;
   });
   function endSwipe(e) {
     if (!swipe) return;
-    const { dx, on, tiles } = swipe;
+    const { dx, on, tiles, trail } = swipe;
     swipe = null;
-    if (!on || tiles) return;
+    if (tiles) {
+      if (!$('log-dots').children.length) return stopGlide();
+      // Speed over the last moment of the drag, then on to the stop it was heading for.
+      const recent = trail.filter(p => e.timeStamp - p.at < 100);
+      const speed = recent.length > 1 ? (recent[0].x - e.clientX) / Math.max(16, e.timeStamp - recent[0].at) : 0;
+      const heading = tiles.scrollLeft + speed * 160;
+      const stop = tileStops().reduce((best, s) => Math.abs(s - heading) < Math.abs(best - heading) ? s : best);
+      return glideTo(stop, speed);
+    }
+    if (!on) return;
     body.style.transform = '';
     if (e.type === 'pointercancel' || Math.abs(dx) < 50) return slideFrom(dx);
     const side = Math.sign(dx) * week.clientWidth;

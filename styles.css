@@ -178,10 +178,12 @@ dl .current { color: #fff; background: #ff713333; }
 .log .tiles.many {
   --edge: clamp(10px, 3.4cqw, 15px);
   grid-auto-columns: 43%; width: auto; margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge);
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y;
 }
 .tiles.many::-webkit-scrollbar { display: none; }
-.tiles.many .tile { height: 146px; }
+.tiles.many .tile { height: 146px; scroll-snap-align: start; }
+.tiles.many.gliding { scroll-snap-type: none; }
+@media (hover: hover) { .tiles.many { cursor: grab; } .tiles.many:active { cursor: grabbing; } }
 .log-dots { display: flex; justify-content: center; height: 26px; margin-bottom: -14px; }
 .log-dots[hidden] { display: none; }
 .log-dots button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; background: none; }
