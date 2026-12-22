@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>REPWRK fitness tracker</title>
+<meta name="claude:search" content="A mobile fitness tracker app prototype called REPWRK. A person logs in or signs up, or taps the demo account to fill in the login fields, then swipes through animated cards for daily steps, calories, BMI and weight. Dark green-black screens with orange-red accents and bold condensed numbers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101713">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="phone">
+
+  <main class="screen auth" id="screen-auth" hidden>
+    <img class="auth-logo" src="assets/logo.png" alt="REPWRK">
+    <h1>WELCOME BACK.</h1>
+    <p class="tagline">Your next level starts here</p>
+
+    <nav class="tabs" aria-label="Log in or sign up">
+      <a href="#login" data-tab="login">LOG IN</a>
+      <a href="#signup" data-tab="signup">SIGN UP</a>
+    </nav>
+
+    <form id="login-form" novalidate>
+      <label for="login-username">Username</label>
+      <input id="login-username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username">
+      <label for="login-password">Password</label>
+      <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password">
+      <p class="error" role="alert"></p>
+      <button class="primary" type="submit">LOG IN</button>
+
+      <button class="demo" id="demo-fill" type="button">
+        <span class="demo-title">Demo account</span>
+        <span class="demo-row">Username <b id="demo-username"></b></span>
+        <span class="demo-row">Password <b id="demo-password"></b></span>
+        <span class="demo-hint" id="demo-hint" aria-live="polite">Tap to fill in the fields</span>
+      </button>
+    </form>
+
+    <form id="signup-form" novalidate>
+      <label for="signup-username">Username</label>
+      <input id="signup-username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username">
+      <label for="signup-email">Email</label>
+      <input id="signup-email" type="email" autocomplete="email" placeholder="Enter your email">
+      <label for="signup-password">Password</label>
+      <input id="signup-password" type="password" autocomplete="new-password" placeholder="Enter your password">
+      <label for="signup-verify">Verify Password</label>
+      <input id="signup-verify" type="password" autocomplete="new-password" placeholder="Verify password">
+      <p class="error" role="alert"></p>
+      <button class="primary" type="submit">SIGN UP</button>
+    </form>
+  </main>
+
+  <main class="screen" id="screen-home" hidden>
+    <header>
+      <a class="icon" href="#notifications" aria-label="Notifications"><img class="bell" src="assets/bell.png" alt=""></a>
+      <img class="logo" src="assets/logo.png" alt="REPWRK">
+      <button class="logout" id="logout" type="button">LOG OUT</button>
+    </header>
+
+    <section class="carousel" aria-label="Today's stats">
+      <div class="track" id="track" tabindex="0">
+        <div class="slide"><article class="card steps">
+          <h2>DAILY STEPS</h2>
+          <div class="steps-body">
+            <p class="big" data-to="12652">12,652</p>
+            <p class="caption">Today’s Activity</p>
+          </div>
+        </article></div>
+
+        <div class="slide"><article class="card calories">
+          <h2>DAILY CALORIES</h2>
+          <div class="gauge">
+            <div class="marker"><p data-to="1600">1,600</p></div>
+            <div class="bar"><i></i></div>
+            <div class="ends"><span>0</span><span>2,200</span></div>
+          </div>
+          <p class="left"><b>1,600</b> calories left before the end of the day</p>
+          <p class="note">The average daily calorie requirement is around 2,000–3,000 calories for men and 1,600–2,400 calories for women, depending on age, activity level, and lifestyle.</p>
+        </article></div>
+
+        <div class="slide"><article class="card bmi">
+          <h2>BMI</h2>
+          <p class="mid" data-to="22.5" data-decimals="1">22.5</p>
+          <dl>
+            <div><dt>Underweight</dt><dd>Below 18.5</dd></div>
+            <div class="current"><dt>Normal Weight</dt><dd>18.5 to 24.9</dd></div>
+            <div><dt>Overweight</dt><dd>25.0 to 29.9</dd></div>
+            <div><dt>Obesity</dt><dd>30.0 or above</dd></div>
+          </dl>
+        </article></div>
+
+        <div class="slide"><article class="card weight">
+          <h2>WEIGHT</h2>
+          <p class="big"><span data-from="70.1" data-to="68.5" data-decimals="1">68.5</span><small>kg</small></p>
+          <p class="caption">Current Weight</p>
+          <p class="last">Last weight Recorded: 70.1kg</p>
+        </article></div>
+      </div>
+      <div class="dots" id="dots"></div>
+    </section>
+  </main>
+
+  <main class="screen" id="screen-notifications" hidden>
+    <header>
+      <a class="icon" href="#home" aria-label="Go back">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#101713" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </a>
+      <img class="logo" src="assets/logo.png" alt="REPWRK">
+    </header>
+    <p class="empty">No notifications yet</p>
+  </main>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
