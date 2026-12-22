@@ -9,6 +9,18 @@
   const $ = id => document.getElementById(id);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+  /* ---------- Phone frame ---------- */
+  // Computers and tablets show the app inside a phone (see styles.css). It
+  // shrinks on short windows; `fit` also keeps mouse drags in step with it.
+  const framed = matchMedia('(min-width: 500px) and (min-height: 500px)');
+  let fit = 1;
+  function fitPhone() {
+    fit = framed.matches ? Math.min(1, Math.max(.65, (innerHeight - 32) / 898)) : 1;
+    $('device').style.setProperty('--fit', fit);
+  }
+  addEventListener('resize', fitPhone);
+  fitPhone();
+
   /* ---------- Session ---------- */
   const KEY = 'repwrk-user';
   let user = null;
@@ -38,6 +50,7 @@
       return history.replaceState(null, '', '#home'), show();
     }
 
+    $('screen-home').scrollTop = 0;
     $('screen-auth').hidden = isPrivate;
     $('screen-home').hidden = wanted !== 'home';
     $('screen-notifications').hidden = wanted !== 'notifications';
@@ -193,7 +206,7 @@
     track.classList.add('dragging');
   });
   track.addEventListener('pointermove', e => {
-    if (drag) track.scrollLeft = drag.left - (e.clientX - drag.x);
+    if (drag) track.scrollLeft = drag.left - (e.clientX - drag.x) / fit;
   });
   const drop = e => {
     if (!drag) return;
@@ -504,7 +517,7 @@
   });
   week.addEventListener('pointermove', e => {
     if (!swipe || !e.isPrimary) return;
-    swipe.dx = e.clientX - swipe.x;
+    swipe.dx = (e.clientX - swipe.x) / fit;
     if (!swipe.on) {
       if (Math.abs(swipe.dx) < 10 || Math.abs(swipe.dx) < Math.abs(e.clientY - swipe.y)) return;
       swipe.on = swiped = true;
@@ -526,7 +539,7 @@
       if (!$('log-dots').children.length) return stopGlide();
       // Speed over the last moment of the drag, then on to the stop it was heading for.
       const recent = trail.filter(p => e.timeStamp - p.at < 100);
-      const speed = recent.length > 1 ? (recent[0].x - e.clientX) / Math.max(16, e.timeStamp - recent[0].at) : 0;
+      const speed = recent.length > 1 ? (recent[0].x - e.clientX) / fit / Math.max(16, e.timeStamp - recent[0].at) : 0;
       const heading = tiles.scrollLeft + speed * 160;
       const stop = tileStops().reduce((best, s) => Math.abs(s - heading) < Math.abs(best - heading) ? s : best);
       return glideTo(stop, speed);
@@ -609,13 +622,24 @@
 
   $('open-calendar').addEventListener('click', () => {
     buildCalendar();
-    calendar.showModal();
+    // Inside the phone frame the calendar has to stay under the status bar,
+    // so it opens in place there and the homepage behind it is switched off.
+    if (framed.matches) {
+      calendar.show();
+      $('screen-home').inert = true;
+    } else calendar.showModal();
     // A week can reach just past the three years, so fall back to this month.
     const inRange = Math.abs(picked.getFullYear() - today().getFullYear()) <= 1;
     const start = inRange ? picked : today();
     scrollToMonth(start.getFullYear(), start.getMonth());
     markYear();
   });
+  calendar.addEventListener('close', () => {
+    $('screen-home').inert = false;
+    $('open-calendar').focus({ preventScroll: true });
+  });
+  calendar.addEventListener('keydown', e => { if (e.key === 'Escape') calendar.close(); });
+  framed.addEventListener('change', () => calendar.close());
   $('calendar-close').addEventListener('click', () => calendar.close());
   $('calendar-today').addEventListener('click', () => choose(today()));
   calendar.addEventListener('click', e => { if (e.target === calendar) calendar.close(); });
