@@ -170,11 +170,30 @@ dl .current { color: #fff; background: #ff713333; }
 .days span { padding: 5px clamp(4px, 1.6cqw, 8px); border-radius: 8px; font: clamp(14px, 3.8cqw, 17px)/1.2 var(--display); transition: background .25s, color .25s, transform .15s; }
 .days [aria-pressed=true] span { background: var(--button); color: #fff; }
 .days button:active span { transform: scale(.92); }
-.log { display: grid; align-items: center; min-height: 128px; padding: 18px clamp(24px, 12cqw, 56px); font-size: 16px; line-height: 24px; }
-.log > * { animation: rise-in .4s var(--out) both; }
-.log p { text-align: center; }
-.log dl { all: unset; display: grid; gap: 8px; animation: rise-in .4s var(--out) both; }
-.log dl div { padding: 0; }
+.log { display: grid; align-items: center; min-height: 174px; padding: 14px clamp(10px, 3.4cqw, 15px); }
+.nothing { display: grid; justify-items: center; gap: 8px; font-size: 16px; line-height: 24px; }
+.nothing svg { color: #8b9690; }
+.log .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: none; margin: 0; }
+.tiles .tile { display: flex; flex-direction: column; gap: 0; height: 146px; padding: 12px clamp(10px, 3.2cqw, 14px); border-radius: 16px; }
+.tiles .tile-steps { background: var(--card); color: #fff; }
+.tiles .tile-weight { background: #fff; color: #101713; box-shadow: inset 0 0 0 1px #1017131f; }
+.tile dt { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; }
+.tile dt svg { flex: none; color: var(--orange); }
+.tile .number { margin-top: 2px; font: clamp(28px, 8.4cqw, 37px)/1.3 var(--display); font-variant-numeric: tabular-nums; }
+.tile small { margin-left: 3px; font: 15px/1 var(--body); }
+.meter { height: 6px; margin: 11px 0 7px; border-radius: 6px; background: #ffffff2e; overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 6px; background: var(--orange); transform-origin: 0; }
+.trend { height: 24px; }
+.trend svg { display: block; overflow: visible; }
+.trend path { fill: none; stroke: #8b9690; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.trend circle { fill: var(--button); stroke: #fff; stroke-width: 2; }
+.tile .hint { margin-top: auto; font-size: 13px; line-height: 16px; white-space: normal; }
+.tile-steps .hint { color: #d3dbd6; }
+.tile-weight .hint { color: #4f5a54; }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.log .fresh .tile, .nothing.fresh { animation: rise-in .45s var(--out) both; }
+.log .fresh .tile + .tile { animation-delay: .08s; }
+.fresh .meter i { animation: grow 1s .1s var(--out) both; }
 
 /* ---------- Calendar ---------- */
 dialog {

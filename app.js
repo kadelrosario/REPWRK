@@ -47,7 +47,7 @@
       tab.toggleAttribute('aria-current', tab.dataset.tab === wanted);
       if (tab.dataset.tab === wanted) tab.setAttribute('aria-current', 'page');
     }
-    if (wanted === 'home') openCards();
+    if (wanted === 'home') { openCards(); pickDate(picked); }
   }
   addEventListener('hashchange', show);
 
@@ -220,13 +220,14 @@
   // Monday, until people can record their own.
   const logs = {};
   [
-    ['8,940', '70.1kg'], ['11,306', '70.1kg'], ['7,482', '70.0kg'], ['12,075', '69.8kg'],
-    ['9,618', '69.7kg'], ['13,254', '69.6kg'], ['6,891', '69.5kg'], [], ['17,213', '69.3kg'],
-  ].forEach(([steps, weight], i) => {
-    if (steps) logs[keyOf(addDays(sundayOf(today()), i - 7))] = [['Steps', steps], ['Weight', weight]];
+    [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8], [9618, 69.7], [13254, 69.6], [6891, 69.5],
+    null, [17213, 69.3],
+  ].forEach((entry, i) => {
+    if (entry) logs[keyOf(addDays(sundayOf(today()), i - 7))] = { steps: entry[0], weight: entry[1] };
   });
 
   let picked = sundayOf(today());
+  let openedOn = today();
 
   function weekTitle(first) {
     const thisWeek = sundayOf(today());
@@ -250,7 +251,7 @@
       button.setAttribute('aria-label', fullDate(day));
       button.setAttribute('aria-pressed', +day === +date);
     });
-    showLog(logs[keyOf(date)] || []);
+    showLog(date);
   }
 
   const days = DAY_NAMES.map((name, i) => {
@@ -264,25 +265,70 @@
     return button;
   });
 
-  function showLog(entries) {
-    if (!entries.length) {
-      const empty = document.createElement('p');
-      empty.textContent = 'No logged activities';
-      return $('log').replaceChildren(empty);
-    }
-    const list = document.createElement('dl');
-    for (const [label, value] of entries) {
-      const row = document.createElement('div');
-      const term = document.createElement('dt');
-      const detail = document.createElement('dd');
-      term.textContent = label;
-      detail.textContent = value;
-      row.append(term, detail);
-      list.append(row);
-    }
-    $('log').replaceChildren(list);
+  const STEP_MARK = 7000; // the healthy-steps number used on the Daily Steps card
+
+  function showLog(date) {
+    const log = logs[keyOf(date)];
+    const view = $(log ? 'log-tiles' : 'log-empty');
+    $('log-tiles').hidden = !log;
+    $('log-empty').hidden = !!log;
+    restart(view, 'fresh');
+    if (!log) return;
+
+    const steps = log.steps.toLocaleString('en-US');
+    const gap = Math.abs(log.steps - STEP_MARK).toLocaleString('en-US');
+    $('log-steps-spoken').textContent = steps;
+    $('log-steps').dataset.to = log.steps;
+    count($('log-steps'));
+    $('log-meter').style.width = Math.min(100, log.steps / STEP_MARK * 100) + '%';
+    $('log-steps-hint').textContent = log.steps < STEP_MARK ? gap + ' to reach 7,000' : log.steps > STEP_MARK ? gap + ' past 7,000' : 'Reached 7,000';
+
+    // Up to seven weigh-ins, ending on this date.
+    const key = keyOf(date);
+    const recent = Object.keys(logs).filter(k => k <= key).sort().slice(-7);
+    const before = recent[recent.length - 2];
+    $('log-weight-spoken').textContent = log.weight.toFixed(1) + ' kilograms';
+    $('log-weight').dataset.from = before ? logs[before].weight : log.weight;
+    $('log-weight').dataset.to = log.weight;
+    count($('log-weight'));
+    $('log-weight-hint').textContent = before ? weightChange(log.weight - logs[before].weight, before) : 'First weigh-in';
+    drawTrend(recent.map(k => logs[k].weight));
   }
+
+  function weightChange(change, before) {
+    const [y, m, d] = before.split('-').map(Number);
+    const since = ' since ' + say(new Date(y, m - 1, d), { month: 'short', day: 'numeric' });
+    const amount = Math.abs(change).toFixed(1);
+    if (amount === '0.0') return 'No change' + since;
+    return (change < 0 ? '−' : '+') + amount + 'kg' + since;
+  }
+
+  // A small line of recent weigh-ins, with a dot on the chosen day.
+  function drawTrend(weights) {
+    const svg = $('log-trend');
+    const width = svg.clientWidth || 120;
+    const low = Math.min(...weights), range = Math.max(...weights) - low;
+    const points = weights.map((w, i) => [
+      weights.length > 1 ? 5 + i * (width - 10) / (weights.length - 1) : 5,
+      range ? 19 - (w - low) / range * 14 : 12,
+    ]);
+    const [x, y] = points[points.length - 1];
+    svg.querySelector('path').setAttribute('d', 'M' + points.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L'));
+    svg.querySelector('circle').setAttribute('cx', x);
+    svg.querySelector('circle').setAttribute('cy', y);
+  }
+  addEventListener('resize', () => { if (logs[keyOf(picked)]) showLog(picked); });
   pickDate(picked);
+
+  // Coming back to the app on a new day: move on from the old week if needed.
+  document.addEventListener('visibilitychange', () => {
+    const now = today();
+    if (document.hidden || +now === +openedOn) return;
+    const wasThisWeek = +sundayOf(picked) === +sundayOf(openedOn);
+    const isNewWeek = +sundayOf(now) !== +sundayOf(openedOn);
+    openedOn = now;
+    pickDate(wasThisWeek && isNewWeek ? sundayOf(now) : picked);
+  });
 
   // Swipe left for the week before, right for the week after.
   const week = $('week');
