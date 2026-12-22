@@ -216,14 +216,15 @@
   const keyOf = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 
   // Logged activities by date, as 'YYYY-MM-DD'. A date that is missing shows
-  // "No logged activities". These are sample entries for last week and this
-  // Monday, until people can record their own.
+  // "No logged activities", and each day only shows what was recorded: steps,
+  // weight, bmi and calories are all optional. These are sample entries for
+  // last week and this Monday, until people can record their own.
   const logs = {};
   [
-    [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8], [9618, 69.7], [13254, 69.6], [6891, 69.5],
-    null, [17213, 69.3],
+    [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8, 22.7], [9618, 69.7], [13254, 69.6], [6891, 69.5],
+    null, [17213, 69.3, 22.5, 1850],
   ].forEach((entry, i) => {
-    if (entry) logs[keyOf(addDays(sundayOf(today()), i - 7))] = { steps: entry[0], weight: entry[1] };
+    if (entry) logs[keyOf(addDays(sundayOf(today()), i - 7))] = { steps: entry[0], weight: entry[1], bmi: entry[2], calories: entry[3] };
   });
 
   let picked = sundayOf(today());
@@ -266,33 +267,96 @@
   });
 
   const STEP_MARK = 7000; // the healthy-steps number used on the Daily Steps card
+  const CALORIE_LIMIT = 2200; // the top of the Daily Calories card
+  const BMI_RANGES = [['Underweight', 18.5], ['Normal weight', 25], ['Overweight', 30], ['Obesity', Infinity]];
+  const whole = n => n.toLocaleString('en-US');
+
+  // Fills one tile, or hides it when that day has no such record.
+  function fillTile(name, value, spoken, from) {
+    const has = value != null;
+    $('tile-' + name).hidden = !has;
+    if (!has) return false;
+    $('log-' + name + '-spoken').textContent = spoken;
+    $('log-' + name).dataset.from = from || 0;
+    $('log-' + name).dataset.to = value;
+    count($('log-' + name));
+    return true;
+  }
 
   function showLog(date) {
     const log = logs[keyOf(date)];
-    const view = $(log ? 'log-tiles' : 'log-empty');
-    $('log-tiles').hidden = !log;
+    const tiles = $('log-tiles');
+    tiles.hidden = !log;
     $('log-empty').hidden = !!log;
-    restart(view, 'fresh');
+    $('log-dots').hidden = true;
+    restart(log ? tiles : $('log-empty'), 'fresh');
     if (!log) return;
+    const { steps, weight, bmi, calories } = log;
 
-    const steps = log.steps.toLocaleString('en-US');
-    const gap = Math.abs(log.steps - STEP_MARK).toLocaleString('en-US');
-    $('log-steps-spoken').textContent = steps;
-    $('log-steps').dataset.to = log.steps;
-    count($('log-steps'));
-    $('log-meter').style.width = Math.min(100, log.steps / STEP_MARK * 100) + '%';
-    $('log-steps-hint').textContent = log.steps < STEP_MARK ? gap + ' to reach 7,000' : log.steps > STEP_MARK ? gap + ' past 7,000' : 'Reached 7,000';
+    if (fillTile('steps', steps, steps && whole(steps))) {
+      const gap = whole(Math.abs(steps - STEP_MARK));
+      $('log-meter').style.width = Math.min(100, steps / STEP_MARK * 100) + '%';
+      $('log-steps-hint').textContent = steps < STEP_MARK ? gap + ' to reach 7,000' : steps > STEP_MARK ? gap + ' past 7,000' : 'Reached 7,000';
+    }
 
-    // Up to seven weigh-ins, ending on this date.
-    const key = keyOf(date);
-    const recent = Object.keys(logs).filter(k => k <= key).sort().slice(-7);
+    const recent = weighIns(date);
     const before = recent[recent.length - 2];
-    $('log-weight-spoken').textContent = log.weight.toFixed(1) + ' kilograms';
-    $('log-weight').dataset.from = before ? logs[before].weight : log.weight;
-    $('log-weight').dataset.to = log.weight;
-    count($('log-weight'));
-    $('log-weight-hint').textContent = before ? weightChange(log.weight - logs[before].weight, before) : 'First weigh-in';
-    drawTrend(recent.map(k => logs[k].weight));
+    if (fillTile('weight', weight, weight + ' kilograms', before ? logs[before].weight : weight)) {
+      $('log-weight-hint').textContent = before ? weightChange(weight - logs[before].weight, before) : 'First weigh-in';
+    }
+
+    if (fillTile('bmi', bmi, String(bmi))) {
+      const range = BMI_RANGES.findIndex(([, below]) => bmi < below);
+      $('log-bmi-hint').textContent = BMI_RANGES[range][0];
+      document.querySelectorAll('.range i').forEach((part, i) => part.classList.toggle('on', i === range));
+      $('log-bmi-mark').style.left = Math.min(96, Math.max(4, (bmi - 15) / 20 * 100)) + '%'; // the bar runs from 15 to 35
+    }
+
+    if (fillTile('calories', calories, calories && whole(calories))) {
+      const left = CALORIE_LIMIT - calories;
+      $('log-calories-meter').style.width = Math.min(100, calories / CALORIE_LIMIT * 100) + '%';
+      $('log-calories-hint').textContent = whole(Math.abs(left)) + (left < 0 ? ' over ' : ' left of ') + whole(CALORIE_LIMIT);
+    }
+
+    const shown = [...tiles.children].filter(tile => !tile.hidden);
+    const many = shown.length > 2;
+    tiles.classList.toggle('many', many);
+    if (many) tiles.tabIndex = 0; else tiles.removeAttribute('tabindex');
+    tiles.scrollLeft = 0;
+    buildLogDots(many ? shown : []);
+    if (weight != null) drawTrend(recent.map(k => logs[k].weight));
+  }
+
+  // One dot per tile, so people can see there are more and tap to reach them.
+  function buildLogDots(shown) {
+    const tiles = $('log-tiles');
+    $('log-dots').hidden = !shown.length;
+    $('log-dots').replaceChildren(...shown.map((tile, i) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.setAttribute('aria-label', 'Show ' + tile.querySelector('dt').textContent.trim());
+      dot.addEventListener('click', () => {
+        const end = tiles.scrollWidth - tiles.clientWidth;
+        tiles.scrollTo({ left: end * i / (shown.length - 1), behavior: calm.matches ? 'auto' : 'smooth' });
+      });
+      return dot;
+    }));
+    markLogDot();
+  }
+
+  function markLogDot() {
+    const tiles = $('log-tiles');
+    const dots = [...$('log-dots').children];
+    const end = tiles.scrollWidth - tiles.clientWidth;
+    const active = end > 0 ? Math.round(tiles.scrollLeft / end * (dots.length - 1)) : 0;
+    dots.forEach((dot, i) => i === active ? dot.setAttribute('aria-current', 'true') : dot.removeAttribute('aria-current'));
+  }
+  $('log-tiles').addEventListener('scroll', markLogDot, { passive: true });
+
+  // Up to seven dates with a weight, ending on this one.
+  function weighIns(date) {
+    const key = keyOf(date);
+    return Object.keys(logs).filter(k => k <= key && logs[k].weight != null).sort().slice(-7);
   }
 
   function weightChange(change, before) {
@@ -317,7 +381,10 @@
     svg.querySelector('circle').setAttribute('cx', x);
     svg.querySelector('circle').setAttribute('cy', y);
   }
-  addEventListener('resize', () => { if (logs[keyOf(picked)]) showLog(picked); });
+  addEventListener('resize', () => {
+    const log = logs[keyOf(picked)];
+    if (log && log.weight != null) drawTrend(weighIns(picked).map(k => logs[k].weight));
+  });
   pickDate(picked);
 
   // Coming back to the app on a new day: move on from the old week if needed.
@@ -330,7 +397,8 @@
     pickDate(wasThisWeek && isNewWeek ? sundayOf(now) : picked);
   });
 
-  // Swipe left for the week before, right for the week after.
+  // Swipe left for the week before, right for the week after. Swiping on the
+  // tiles never changes the week: it moves through that day's records.
   const week = $('week');
   const body = $('week-body');
   let swipe = null;
@@ -345,7 +413,10 @@
 
   week.addEventListener('pointerdown', e => {
     swiped = false;
-    if (e.isPrimary && !e.button) swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false };
+    if (!e.isPrimary || e.button) return;
+    const tiles = e.target.closest('.tiles');
+    if (tiles && e.pointerType !== 'mouse') return; // fingers scroll the tiles natively
+    swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false, tiles, left: tiles && tiles.scrollLeft };
   });
   week.addEventListener('pointermove', e => {
     if (!swipe || !e.isPrimary) return;
@@ -355,13 +426,14 @@
       swipe.on = swiped = true;
       week.setPointerCapture(e.pointerId);
     }
+    if (swipe.tiles) return void (swipe.tiles.scrollLeft = swipe.left - swipe.dx);
     body.style.transform = `translateX(${swipe.dx}px)`;
   });
   function endSwipe(e) {
     if (!swipe) return;
-    const { dx, on } = swipe;
+    const { dx, on, tiles } = swipe;
     swipe = null;
-    if (!on) return;
+    if (!on || tiles) return;
     body.style.transform = '';
     if (e.type === 'pointercancel' || Math.abs(dx) < 50) return slideFrom(dx);
     const side = Math.sign(dx) * week.clientWidth;

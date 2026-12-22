@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter&display=swap">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="phone">
@@ -120,19 +120,32 @@
             No logged activities
           </p>
           <dl class="tiles" id="log-tiles" hidden>
-            <div class="tile tile-steps">
-              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 2C5 2 3.6 4.4 3.8 7.4c.1 2 .8 3.2 1 5h5c.2-1.600 1.400-3 1.400-5.400C11.200 4 9.800 2 7.500 2zM5 14.200c.1 2 .9 3.300 2.500 3.300s2.400-1.300 2.300-3.300zM16.500 6.500c2.500 0 3.900 2.400 3.700 5.400-.1 2-.8 3.200-1 5h-5c-.2-1.600-1.400-3-1.400-5.400 0-3 1.400-5 3.700-5zM19 18.700c-.1 2-.9 3.300-2.500 3.300s-2.400-1.300-2.300-3.300z"/></svg>Steps</dt>
+            <div class="tile dark" id="tile-steps">
+              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 2C5 2 3.6 4.4 3.8 7.4c.1 2 .8 3.2 1 5h5c.2-1.600 1.400-3 1.400-5.400C11.2 4 9.800 2 7.500 2zM5 14.200c.1 2 .9 3.300 2.5 3.300s2.400-1.3 2.300-3.300zM16.500 6.500c2.5 0 3.900 2.400 3.700 5.400-.1 2-.8 3.200-1 5h-5c-.2-1.600-1.400-3-1.400-5.400 0-3 1.400-5 3.700-5zM19 18.700c-.1 2-.9 3.300-2.5 3.300s-2.400-1.3-2.300-3.300z"/></svg>Steps</dt>
               <dd class="number"><span id="log-steps" aria-hidden="true"></span><span class="spoken" id="log-steps-spoken"></span></dd>
               <dd class="meter" aria-hidden="true"><i id="log-meter"></i></dd>
               <dd class="hint" id="log-steps-hint"></dd>
             </div>
-            <div class="tile tile-weight">
-              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 10.500a5.500 5.500 0 0 1 10 0zM12 10.500l1.600-2.600"/></svg>Weight</dt>
+            <div class="tile light" id="tile-weight">
+              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 10.500a5.5 5.5 0 0 1 10 0zM12 10.500l1.600-2.600"/></svg>Weight</dt>
               <dd class="number"><span id="log-weight" data-decimals="1" aria-hidden="true"></span><small aria-hidden="true">kg</small><span class="spoken" id="log-weight-spoken"></span></dd>
               <dd class="trend" aria-hidden="true"><svg id="log-trend" width="100%" height="24"><path/><circle r="4.5"/></svg></dd>
               <dd class="hint" id="log-weight-hint"></dd>
             </div>
+            <div class="tile dark" id="tile-bmi">
+              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M5 10.5c4.5 1.3 9.5 1.3 14 0M9.5 11.5V21M14.5 11.5V21M9.5 16h5"/></svg>BMI</dt>
+              <dd class="number"><span id="log-bmi" data-decimals="1" aria-hidden="true"></span><span class="spoken" id="log-bmi-spoken"></span></dd>
+              <dd class="range" aria-hidden="true"><i></i><i></i><i></i><i></i><b id="log-bmi-mark"></b></dd>
+              <dd class="hint" id="log-bmi-hint"></dd>
+            </div>
+            <div class="tile light" id="tile-calories">
+              <dt><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c.5 4 5.5 6 5.5 11.5a5.5 5.5 0 0 1-11 0c0-2.5 1.2-4 2.5-5.2.3 1.7 1 2.5 2 3 .8-3 .2-6 1-9.3z"/></svg>Calories</dt>
+              <dd class="number"><span id="log-calories" aria-hidden="true"></span><span class="spoken" id="log-calories-spoken"></span></dd>
+              <dd class="meter" aria-hidden="true"><i id="log-calories-meter"></i></dd>
+              <dd class="hint" id="log-calories-hint"></dd>
+            </div>
           </dl>
+          <div class="log-dots" id="log-dots" role="group" aria-label="Records for this day" hidden></div>
         </div>
       </div>
     </section>
@@ -162,6 +175,6 @@
   </dialog>
 
 </div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

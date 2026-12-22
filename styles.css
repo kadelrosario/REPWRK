@@ -170,26 +170,46 @@ dl .current { color: #fff; background: #ff713333; }
 .days span { padding: 5px clamp(4px, 1.6cqw, 8px); border-radius: 8px; font: clamp(14px, 3.8cqw, 17px)/1.2 var(--display); transition: background .25s, color .25s, transform .15s; }
 .days [aria-pressed=true] span { background: var(--button); color: #fff; }
 .days button:active span { transform: scale(.92); }
-.log { display: grid; align-items: center; min-height: 174px; padding: 14px clamp(10px, 3.4cqw, 15px); }
+.log { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-height: 186px; padding: 14px clamp(10px, 3.4cqw, 15px); }
 .nothing { display: grid; justify-items: center; gap: 8px; font-size: 16px; line-height: 24px; }
 .nothing svg { color: #8b9690; }
-.log .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-width: none; margin: 0; }
-.tiles .tile { display: flex; flex-direction: column; gap: 0; height: 146px; padding: 12px clamp(10px, 3.2cqw, 14px); border-radius: 16px; }
-.tiles .tile-steps { background: var(--card); color: #fff; }
-.tiles .tile-weight { background: #fff; color: #101713; box-shadow: inset 0 0 0 1px #1017131f; }
+.log .tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; max-width: none; margin: 0; }
+/* More than two records: tiles slide sideways, with the next one peeking in */
+.log .tiles.many {
+  --edge: clamp(10px, 3.4cqw, 15px);
+  grid-auto-columns: 43%; width: auto; margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge);
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y;
+}
+.tiles.many::-webkit-scrollbar { display: none; }
+.tiles.many .tile { height: 146px; }
+.log-dots { display: flex; justify-content: center; height: 26px; margin-bottom: -14px; }
+.log-dots[hidden] { display: none; }
+.log-dots button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; background: none; }
+.log-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #8b9690; transition: background .3s, transform .4s var(--spring); }
+.log-dots [aria-current]::before { background: var(--button); transform: scale(1.25); }
+.tiles .tile { display: flex; flex-direction: column; gap: 0; height: 158px; padding: 12px clamp(10px, 3.2cqw, 14px); border-radius: 16px; }
+.tiles .tile[hidden] { display: none; }
+.tiles .dark { background: var(--card); color: #fff; }
+.tiles .light { background: #fff; color: #101713; box-shadow: inset 0 0 0 1px #1017131f; }
 .tile dt { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; }
 .tile dt svg { flex: none; color: var(--orange); }
 .tile .number { margin-top: 2px; font: clamp(28px, 8.4cqw, 37px)/1.3 var(--display); font-variant-numeric: tabular-nums; }
 .tile small { margin-left: 3px; font: 15px/1 var(--body); }
 .meter { height: 6px; margin: 11px 0 7px; border-radius: 6px; background: #ffffff2e; overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 6px; background: var(--orange); transform-origin: 0; }
+.light .meter { background: #10171321; }
+/* BMI: four ranges with a dot on the recorded value */
+.range { position: relative; display: grid; grid-template-columns: 3.5fr 6.5fr 5fr 5fr; gap: 2px; margin: 11px 0 7px; }
+.range i { height: 6px; border-radius: 3px; background: #ffffff2e; }
+.range .on { background: var(--orange); }
+.range b { position: absolute; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--card); }
 .trend { height: 24px; }
 .trend svg { display: block; overflow: visible; }
 .trend path { fill: none; stroke: #8b9690; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .trend circle { fill: var(--button); stroke: #fff; stroke-width: 2; }
 .tile .hint { margin-top: auto; font-size: 13px; line-height: 16px; white-space: normal; }
-.tile-steps .hint { color: #d3dbd6; }
-.tile-weight .hint { color: #4f5a54; }
+.dark .hint { color: #d3dbd6; }
+.light .hint { color: #4f5a54; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .log .fresh .tile, .nothing.fresh { animation: rise-in .45s var(--out) both; }
 .log .fresh .tile + .tile { animation-delay: .08s; }
