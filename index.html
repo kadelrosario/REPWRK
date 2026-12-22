@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter&display=swap">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <div class="phone">
@@ -105,10 +105,17 @@
       <div class="dots" id="dots"></div>
     </section>
 
-    <section class="week" aria-labelledby="week-title">
-      <h2 id="week-title">This Week</h2>
-      <div class="days" id="days" role="group" aria-label="Choose a day"></div>
-      <div class="log" id="log" aria-live="polite"></div>
+    <section class="week" id="week" aria-labelledby="week-title">
+      <div class="week-head">
+        <h2 id="week-title" aria-live="polite">This Week</h2>
+        <button class="open-calendar" id="open-calendar" type="button" aria-label="Open calendar">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="2" fill="#000"/><path d="M3.5 3.5h17v4.5h-17z" fill="#f4f5f0"/><g fill="#f4f5f0"><circle cx="6" cy="12.5" r="1.1"/><circle cx="10" cy="12.5" r="1.1"/><circle cx="14" cy="12.5" r="1.1"/><circle cx="18" cy="12.5" r="1.1"/><circle cx="6" cy="16" r="1.1"/><circle cx="10" cy="16" r="1.1"/><circle cx="14" cy="16" r="1.1"/><circle cx="18" cy="16" r="1.1"/><circle cx="6" cy="19.5" r="1.1"/><circle cx="10" cy="19.5" r="1.1"/><circle cx="14" cy="19.5" r="1.1"/><circle cx="18" cy="19.5" r="1.1"/></g></svg>
+        </button>
+      </div>
+      <div id="week-body">
+        <div class="days" id="days" role="group" aria-label="Choose a day"></div>
+        <div class="log" id="log" aria-live="polite"></div>
+      </div>
     </section>
   </main>
 
@@ -122,7 +129,20 @@
     <p class="empty">No notifications yet</p>
   </main>
 
+  <dialog id="calendar" aria-labelledby="calendar-title">
+    <div class="calendar-head">
+      <h2 id="calendar-title">Calendar</h2>
+      <button class="today" id="calendar-today" type="button">TODAY</button>
+      <button class="close" id="calendar-close" type="button" aria-label="Close calendar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+      </button>
+    </div>
+    <div class="years" id="years" role="group" aria-label="Choose a year"></div>
+    <div class="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thur</span><span>Fri</span><span>Sat</span></div>
+    <div class="months" id="months"></div>
+  </dialog>
+
 </div>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

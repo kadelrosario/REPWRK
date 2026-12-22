@@ -207,27 +207,64 @@
   track.addEventListener('pointercancel', drop);
 
   /* ---------- This week ---------- */
-  // Sample entries until people can record their own. A day that is missing
-  // or empty shows "No logged activities".
-  const week = {
-    Mon: [['Steps', '17,213'], ['Weight', '69.3kg']],
-  };
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat'];
+  const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const sundayOf = d => addDays(d, -d.getDay());
+  const say = (d, options) => d.toLocaleDateString('en-US', options);
+  const fullDate = d => say(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const keyOf = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 
-  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat'].map(name => {
+  // Logged activities by date, as 'YYYY-MM-DD'. A date that is missing shows
+  // "No logged activities". These are sample entries for last week and this
+  // Monday, until people can record their own.
+  const logs = {};
+  [
+    ['8,940', '70.1kg'], ['11,306', '70.1kg'], ['7,482', '70.0kg'], ['12,075', '69.8kg'],
+    ['9,618', '69.7kg'], ['13,254', '69.6kg'], ['6,891', '69.5kg'], [], ['17,213', '69.3kg'],
+  ].forEach(([steps, weight], i) => {
+    if (steps) logs[keyOf(addDays(sundayOf(today()), i - 7))] = [['Steps', steps], ['Weight', weight]];
+  });
+
+  let picked = sundayOf(today());
+
+  function weekTitle(first) {
+    const thisWeek = sundayOf(today());
+    if (+first === +thisWeek) return 'This Week';
+    if (+first === +addDays(thisWeek, -7)) return 'Last Week';
+    if (+first === +addDays(thisWeek, 7)) return 'Next Week';
+    const last = addDays(first, 6);
+    const short = { month: 'short', day: 'numeric' };
+    const end = first.getMonth() === last.getMonth() ? last.getDate() : say(last, short);
+    const year = last.getFullYear() === today().getFullYear() ? '' : ', ' + last.getFullYear();
+    return say(first, short) + ' – ' + end + year;
+  }
+
+  function pickDate(date) {
+    picked = date;
+    const first = sundayOf(date);
+    $('week-title').textContent = weekTitle(first);
+    days.forEach((button, i) => {
+      const day = addDays(first, i);
+      button.lastChild.textContent = day.getDate();
+      button.setAttribute('aria-label', fullDate(day));
+      button.setAttribute('aria-pressed', +day === +date);
+    });
+    showLog(logs[keyOf(date)] || []);
+  }
+
+  const days = DAY_NAMES.map((name, i) => {
     const button = document.createElement('button');
     const label = document.createElement('span');
     button.type = 'button';
-    button.dataset.day = name;
     label.textContent = name;
-    button.append(label);
-    button.addEventListener('click', () => pickDay(name));
+    button.append(label, document.createTextNode(''));
+    button.addEventListener('click', () => pickDate(addDays(sundayOf(picked), i)));
     $('days').append(button);
     return button;
   });
 
-  function pickDay(name) {
-    for (const button of days) button.setAttribute('aria-pressed', button.dataset.day === name);
-    const entries = week[name] || [];
+  function showLog(entries) {
     if (!entries.length) {
       const empty = document.createElement('p');
       empty.textContent = 'No logged activities';
@@ -245,7 +282,128 @@
     }
     $('log').replaceChildren(list);
   }
-  pickDay('Sun');
+  pickDate(picked);
+
+  // Swipe left for the week before, right for the week after.
+  const week = $('week');
+  const body = $('week-body');
+  let swipe = null;
+  let swiped = false;
+
+  function slideFrom(from) {
+    if (calm.matches || !body.animate) return;
+    body.animate(
+      [{ transform: `translateX(${from}px)` }, { transform: 'none' }],
+      { duration: 180, easing: 'ease-out' });
+  }
+
+  week.addEventListener('pointerdown', e => {
+    swiped = false;
+    if (e.isPrimary && !e.button) swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false };
+  });
+  week.addEventListener('pointermove', e => {
+    if (!swipe || !e.isPrimary) return;
+    swipe.dx = e.clientX - swipe.x;
+    if (!swipe.on) {
+      if (Math.abs(swipe.dx) < 10 || Math.abs(swipe.dx) < Math.abs(e.clientY - swipe.y)) return;
+      swipe.on = swiped = true;
+      week.setPointerCapture(e.pointerId);
+    }
+    body.style.transform = `translateX(${swipe.dx}px)`;
+  });
+  function endSwipe(e) {
+    if (!swipe) return;
+    const { dx, on } = swipe;
+    swipe = null;
+    if (!on) return;
+    body.style.transform = '';
+    if (e.type === 'pointercancel' || Math.abs(dx) < 50) return slideFrom(dx);
+    const side = Math.sign(dx) * week.clientWidth;
+    pickDate(addDays(picked, dx < 0 ? -7 : 7));
+    slideFrom(-side);
+  }
+  week.addEventListener('pointerup', endSwipe);
+  week.addEventListener('pointercancel', endSwipe);
+  // Letting go of a swipe on top of a day or the calendar button is not a tap.
+  week.addEventListener('click', e => {
+    if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; }
+  }, true);
+
+  /* ---------- Calendar: last year, this year and next year ---------- */
+  const calendar = $('calendar');
+  const months = $('months');
+
+  function buildCalendar() {
+    const now = today();
+    const years = [-1, 0, 1].map(n => now.getFullYear() + n);
+    $('years').replaceChildren(...years.map(year => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = year;
+      button.addEventListener('click', () => scrollToMonth(year, 0, true));
+      return button;
+    }));
+    months.replaceChildren(...years.flatMap(year => Array.from({ length: 12 }, (_, m) => buildMonth(year, m, now))));
+  }
+
+  function buildMonth(year, m, now) {
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    const grid = document.createElement('div');
+    const first = new Date(year, m, 1);
+    section.dataset.month = year + '-' + m;
+    heading.textContent = say(first, { month: 'long', year: 'numeric' });
+    grid.className = 'month-days';
+    for (let day = first; day.getMonth() === m; day = addDays(day, 1)) {
+      const date = day;
+      const button = document.createElement('button');
+      const number = document.createElement('span');
+      button.type = 'button';
+      number.textContent = date.getDate();
+      button.setAttribute('aria-label', fullDate(date));
+      button.setAttribute('aria-pressed', +date === +picked);
+      if (+date === +now) button.setAttribute('aria-current', 'date');
+      if (logs[keyOf(date)]) button.className = 'logged';
+      if (date.getDate() === 1) button.style.gridColumnStart = date.getDay() + 1;
+      button.addEventListener('click', () => choose(date));
+      button.append(number);
+      grid.append(button);
+    }
+    section.append(heading, grid);
+    return section;
+  }
+
+  function choose(date) {
+    pickDate(date);
+    calendar.close();
+  }
+
+  function scrollToMonth(year, m, smooth) {
+    const section = months.querySelector(`[data-month="${year}-${m}"]`);
+    if (section) months.scrollTo({ top: section.offsetTop, behavior: smooth && !calm.matches ? 'smooth' : 'auto' });
+  }
+
+  function markYear() {
+    const top = months.scrollTop + 80;
+    const current = [...months.children].filter(section => section.offsetTop <= top).pop() || months.firstChild;
+    const year = current.dataset.month.split('-')[0];
+    for (const button of $('years').children) button.setAttribute('aria-pressed', button.textContent === year);
+  }
+  months.addEventListener('scroll', markYear, { passive: true });
+
+  $('open-calendar').addEventListener('click', () => {
+    buildCalendar();
+    calendar.showModal();
+    // A week can reach just past the three years, so fall back to this month.
+    const inRange = Math.abs(picked.getFullYear() - today().getFullYear()) <= 1;
+    const start = inRange ? picked : today();
+    scrollToMonth(start.getFullYear(), start.getMonth());
+    markYear();
+  });
+  $('calendar-close').addEventListener('click', () => calendar.close());
+  $('calendar-today').addEventListener('click', () => choose(today()));
+  calendar.addEventListener('click', e => { if (e.target === calendar) calendar.close(); });
+  addEventListener('hashchange', () => calendar.close());
 
   show();
 }
