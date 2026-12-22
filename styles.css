@@ -135,6 +135,8 @@ h2 { position: absolute; left: clamp(18px, 5cqw, 22px); top: 18px; color: var(--
 .left b { color: var(--orange); font-weight: 400; }
 .note { margin-top: 12px; color: var(--soft); font-size: 14px; line-height: 1.4; text-wrap: pretty; }
 
+.note b { color: var(--orange); font-weight: 400; }
+
 .mid { font: 16cqw/1.2 var(--display); }
 dl { width: 100%; max-width: 300px; margin: 8px auto 0; font-size: clamp(14px, 3.6cqw, 16px); line-height: 1.35; color: var(--soft); text-align: left; }
 dl div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 12px; border-radius: 8px; }
