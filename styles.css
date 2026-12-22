@@ -119,7 +119,7 @@ header {
   transform: rotateY(calc(var(--p, 0) * -35deg)) scale(calc(1 - var(--d, 0) * .14));
   opacity: calc(1 - var(--d, 0) * .5);
 }
-h2 { position: absolute; left: clamp(18px, 5cqw, 22px); top: 18px; color: var(--soft); font: 400 clamp(15px, 3.9cqw, 17px)/1.3 var(--body); }
+.card h2 { position: absolute; left: clamp(18px, 5cqw, 22px); top: 18px; color: var(--soft); font: 400 clamp(15px, 3.9cqw, 17px)/1.3 var(--body); }
 .big { font: 21cqw/1.2 var(--display); font-variant-numeric: tabular-nums; }
 .caption { color: var(--orange); font-size: clamp(15px, 3.8cqw, 17px); line-height: 1.35; }
 
@@ -152,6 +152,24 @@ dl .current { color: #fff; background: #ff713333; }
 .dots button { display: grid; place-items: center; width: 24px; height: 44px; padding: 0; background: none; }
 .dots button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #d9d9d9; transition: background .3s, transform .4s var(--spring); }
 .dots [aria-current]::before { background: var(--orange); transform: scale(1.25); }
+
+/* ---------- This week ---------- */
+.week {
+  margin: 20px clamp(16px, 5.5cqw, 24px) calc(28px + env(safe-area-inset-bottom));
+  border-radius: 22px; background: var(--paper); color: #101713; overflow: hidden;
+  animation: rise .7s .12s var(--out) both;
+}
+.week h2 { padding: 12px 16px 10px; font: 400 clamp(19px, 5cqw, 22px)/1.3 var(--display); }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 6px; border: solid #10171399; border-width: 1px 0; }
+.days button { height: 44px; padding: 0; background: none; font: clamp(14px, 3.8cqw, 17px)/1 var(--display); }
+.days span { display: inline-block; padding: 6px clamp(4px, 1.6cqw, 8px); border-radius: 8px; transition: background .25s, color .25s, transform .15s; }
+.days [aria-pressed=true] span { background: var(--button); color: #fff; }
+.days button:active span { transform: scale(.92); }
+.log { display: grid; align-items: center; min-height: 128px; padding: 18px clamp(24px, 12cqw, 56px); font-size: 16px; line-height: 24px; }
+.log > * { animation: rise-in .4s var(--out) both; }
+.log p { text-align: center; }
+.log dl { all: unset; display: grid; gap: 8px; animation: rise-in .4s var(--out) both; }
+.log dl div { padding: 0; }
 
 /* Played each time a card becomes the active one */
 .play .big, .play .mid { animation: pop .6s var(--spring) both; }

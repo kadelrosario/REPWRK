@@ -206,5 +206,46 @@
   track.addEventListener('pointerup', drop);
   track.addEventListener('pointercancel', drop);
 
+  /* ---------- This week ---------- */
+  // Sample entries until people can record their own. A day that is missing
+  // or empty shows "No logged activities".
+  const week = {
+    Mon: [['Steps', '17,213'], ['Weight', '69.3kg']],
+  };
+
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat'].map(name => {
+    const button = document.createElement('button');
+    const label = document.createElement('span');
+    button.type = 'button';
+    button.dataset.day = name;
+    label.textContent = name;
+    button.append(label);
+    button.addEventListener('click', () => pickDay(name));
+    $('days').append(button);
+    return button;
+  });
+
+  function pickDay(name) {
+    for (const button of days) button.setAttribute('aria-pressed', button.dataset.day === name);
+    const entries = week[name] || [];
+    if (!entries.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'No logged activities';
+      return $('log').replaceChildren(empty);
+    }
+    const list = document.createElement('dl');
+    for (const [label, value] of entries) {
+      const row = document.createElement('div');
+      const term = document.createElement('dt');
+      const detail = document.createElement('dd');
+      term.textContent = label;
+      detail.textContent = value;
+      row.append(term, detail);
+      list.append(row);
+    }
+    $('log').replaceChildren(list);
+  }
+  pickDay('Sun');
+
   show();
 }

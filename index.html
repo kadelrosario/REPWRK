@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter&display=swap">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <div class="phone">
@@ -104,6 +104,12 @@
       </div>
       <div class="dots" id="dots"></div>
     </section>
+
+    <section class="week" aria-labelledby="week-title">
+      <h2 id="week-title">This Week</h2>
+      <div class="days" id="days" role="group" aria-label="Choose a day"></div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </section>
   </main>
 
   <main class="screen" id="screen-notifications" hidden>
@@ -117,6 +123,6 @@
   </main>
 
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
