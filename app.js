@@ -480,7 +480,7 @@
     pickDate(wasToday ? now : picked);
   });
 
-  // Swipe left for the week before, right for the week after. Swiping on the
+  // Swipe right for the week before, left for the week after. Swiping on the
   // tiles never changes the week: it moves through that day's records.
   const week = $('week');
   const body = $('week-body');
@@ -535,7 +535,7 @@
     body.style.transform = '';
     if (e.type === 'pointercancel' || Math.abs(dx) < 50) return slideFrom(dx);
     const side = Math.sign(dx) * week.clientWidth;
-    pickDate(addDays(picked, dx < 0 ? -7 : 7));
+    pickDate(addDays(picked, dx < 0 ? 7 : -7));
     slideFrom(-side);
   }
   week.addEventListener('pointerup', endSwipe);
