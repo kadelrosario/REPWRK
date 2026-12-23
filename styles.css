@@ -290,7 +290,7 @@ dl .current { color: #fff; background: #ff713333; }
 }
 .record.open { visibility: visible; opacity: 1; transform: none; transition: transform .45s var(--spring), opacity .15s; }
 .menu .record button {
-  height: 46px; border-radius: 10px; background: var(--button); color: #fff; font: 17px/1 var(--display);
+  height: 46px; border-radius: 10px; background: var(--button); color: #fff; font: 600 14px/1 var(--body);
   opacity: 0; transform: translateY(16px); transition: transform .2s, opacity .2s;
 }
 /* The buttons follow one after another, starting with the one nearest the plus */
