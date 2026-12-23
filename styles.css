@@ -283,7 +283,7 @@ dl .current { color: #fff; background: #ff713333; }
 /* ---------- Menu bar ---------- */
 .menu {
   position: fixed; z-index: 10; left: 50%; bottom: var(--menu-gap); width: min(100% - 24px, 420px); height: 60px;
-  display: grid; grid-template-columns: repeat(3, 1fr) 76px repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(3, 1fr) calc(100% / 7 + 20px) repeat(3, 1fr); /* equal gaps between icons and plus */
   padding: 0 6px; border-radius: 22px; background: var(--paper); color: var(--card); transform: translateX(-50%);
   box-shadow: 0 0 0 1px #10171326, 0 6px 24px #000a; /* sets it apart from the off-white cards */
   -webkit-tap-highlight-color: transparent;
@@ -297,7 +297,8 @@ dl .current { color: #fff; background: #ff713333; }
   mask: url("assets/menu.png") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
 }
 .menu [aria-current] { color: var(--button); }
-.menu .add { width: 60px; justify-self: center; border-radius: 50%; background: var(--button); color: #fff; }
+.menu .add { position: relative; width: 46px; height: 46px; place-self: center; border-radius: 50%; background: var(--button); color: #fff; }
+.menu .add::after { content: ""; position: absolute; inset: -7px; } /* easy to tap, though it looks smaller */
 
 /* The plus button's pop-up: it grows out of the button, which turns into a cross */
 .menu .add svg { transition: transform .4s var(--spring); }
