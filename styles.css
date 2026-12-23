@@ -57,7 +57,7 @@ a { color: inherit; text-decoration: none; }
   .phone { height: 874px; margin: 0; border-radius: 56px; }
   .screen { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: var(--safe-bottom); }
   .screen::-webkit-scrollbar { display: none; }
-  #screen-home, #screen-calories, #screen-weight, #screen-bmi { padding-bottom: 0; } /* the space under their last block already clears the menu */
+  #screen-home, #screen-calories, #screen-weight, #screen-bmi, #screen-notes, #screen-article { padding-bottom: 0; } /* the space under their last block already clears the menu */
   .phone header { position: sticky; top: 0; z-index: 5; }
   .phone .auth { padding-top: calc(var(--safe-top) + 32px); }
 
@@ -454,6 +454,18 @@ dl .current { color: #fff; background: #ff713333; }
 /* Room to scroll the last cards clear of the menu bar */
 .notes:last-child { padding-bottom: calc(60px + 28px + var(--menu-gap)); }
 .notes h2 { padding: 0 clamp(16px, 5.5cqw, 24px); font: 400 clamp(27px, 8cqw, 35px)/1.4 var(--display); }
+.notes-head { display: flex; align-items: center; justify-content: space-between; padding-right: clamp(16px, 5.5cqw, 24px); }
+.see-more {
+  position: relative; display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 10px 0 14px; border-radius: 9px;
+  background: var(--button); color: #fff; font: 600 13px/1 var(--body); white-space: nowrap; transition: transform .15s;
+}
+.see-more::after { content: ""; position: absolute; inset: -6px; }
+.see-more:active { transform: scale(.95); }
+/* The page with every article, by topic */
+.notes-page-title { padding: 24px clamp(16px, 5.5cqw, 24px) 0; font: 400 clamp(27px, 8cqw, 35px)/1.4 var(--display); }
+#note-groups .notes { padding-top: 28px; }
+#note-groups .notes:first-child { padding-top: 8px; }
+#note-groups h2 { font-size: clamp(21px, 6cqw, 26px); }
 .note-cards {
   --edge: clamp(16px, 5.5cqw, 24px);
   display: flex; gap: 16px; margin-top: 8px; padding: 0 var(--edge); overflow-x: auto; scrollbar-width: none;

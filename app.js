@@ -92,7 +92,7 @@
 
   function keepPlace() {
     if (!scroller) return;
-    places[visit] = { top: pageScroller(scroller).scrollTop, left: scroller.querySelector('.note-cards')?.scrollLeft || 0 };
+    places[visit] = { top: pageScroller(scroller).scrollTop, left: [...scroller.querySelectorAll('.note-cards')].map(row => row.scrollLeft) };
   }
 
   // Add Food and the two steps of Create Food share one screen.
@@ -112,7 +112,7 @@
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
-    if (user && (!isPrivate || !(article || ['home', 'calories', 'weight', 'bmi', 'notifications', ...FOOD_PAGES].includes(wanted)))) {
+    if (user && (!isPrivate || !(article || ['home', 'calories', 'weight', 'bmi', 'notifications', 'training-notes', ...FOOD_PAGES].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
 
@@ -131,12 +131,13 @@
       else if (foodSteps != null) foodSteps++;
       history.replaceState({ visit, foodSteps }, '');
     } else ({ visit, foodSteps = null } = history.state);
-    const place = places[visit] || { top: 0, left: 0 };
+    const place = places[visit] || { top: 0, left: [] };
 
     $('screen-auth').hidden = isPrivate;
     $('screen-home').hidden = wanted !== 'home';
     $('screen-notifications').hidden = wanted !== 'notifications';
     $('screen-article').hidden = !article;
+    $('screen-notes').hidden = wanted !== 'training-notes';
     $('screen-calories').hidden = wanted !== 'calories';
     $('screen-weight').hidden = wanted !== 'weight';
     $('screen-bmi').hidden = wanted !== 'bmi';
@@ -163,8 +164,8 @@
 
     scroller = document.querySelector('.screen:not([hidden])');
     pageScroller(scroller).scrollTop = place.top;
-    const cards = scroller.querySelector('.note-cards');
-    if (cards) cards.scrollLeft = place.left;
+    scroller.querySelectorAll('.note-cards').forEach((row, i) => { row.scrollLeft = place.left[i] || 0; });
+    depth = depthOf(wanted);
 
     $('menu').hidden = !isPrivate;
     $('add').hidden = wanted !== 'calories';
@@ -183,19 +184,21 @@
     }
   }
 
-  // Going to the Add Food page swipes the whole page away to the left, and
-  // leaving it swipes back. The browser takes a picture of both pages for this;
+  // Going deeper, to Add Food, all Training Notes or an article, swipes the whole page
+  // away to the left, and leaving it swipes back. The browser takes a picture of both pages for this;
   // browsers that cannot do that just change the page.
+  const depthOf = page => page.startsWith('notes/') ? 2 : page === 'training-notes' || FOOD_PAGES.includes(page) ? 1 : 0;
+  let depth = 0; // of the page on screen
   let swipedBack = false; // an iPhone's own edge swipe has already moved the page
   addEventListener('popstate', e => { swipedBack = !!e.hasUAVisualTransition; });
   addEventListener('hashchange', () => {
     const root = document.documentElement;
-    const toFood = FOOD_PAGES.includes(location.hash.slice(1)), fromFood = !$('screen-food').hidden;
-    const swipe = user && toFood !== fromFood && !swipedBack && !calm.matches && !!document.startViewTransition;
+    const to = depthOf(location.hash.slice(1)), deeper = to > depth;
+    const swipe = user && to !== depth && !swipedBack && !calm.matches && !!document.startViewTransition;
     document.querySelector('.phone').classList.toggle('still', !!swipe);
     if (!swipe) return show();
     root.classList.remove('to-left', 'to-right');
-    root.classList.add('moving', toFood ? 'to-left' : 'to-right');
+    root.classList.add('moving', deeper ? 'to-left' : 'to-right');
     let shown = false;
     const move = document.startViewTransition(() => { shown = true; show(); });
     setTimeout(() => { if (!shown) move.skipTransition(); }, 250); // a slow device goes straight to the page
@@ -1987,6 +1990,21 @@
   }
 
   $('note-cards').replaceChildren(...ARTICLES.map(noteCard));
+  // Every article by topic. One about two topics is under both.
+  const TOPICS = { // which articles come first; new ones follow
+    'Nutrition': [],
+    'Strength Training': ['consistency', 'cardio-vs-strength'],
+    'Cardio': [],
+    'Recovery': ['hydration'],
+  };
+  $('note-groups').replaceChildren(...Object.entries(TOPICS).map(([topic, first]) => {
+    const about = ARTICLES.filter(article => article.tags.some(tag => tag.toLowerCase() === topic.toLowerCase()));
+    const place = article => (first.indexOf(article.id) + 1) || 99;
+    const group = make('section', 'notes', make('h2', '', topic), make('div', 'note-cards', ...about.sort((a, b) => place(a) - place(b)).map(noteCard)));
+    group.setAttribute('aria-label', topic);
+    return group;
+  }));
+  $('notes-back').addEventListener('click', goBack);
   $('article-back').addEventListener('click', goBack);
   $('notifications-back').addEventListener('click', goBack);
 
@@ -1995,7 +2013,7 @@
     let hold = null, dragged = false, settle;
     row.addEventListener('pointerdown', e => {
       dragged = false;
-      if (e.pointerType !== 'mouse' || e.button) return;
+      if (e.pointerType !== 'mouse' || e.button || row.scrollWidth <= row.clientWidth) return;
       clearTimeout(settle);
       hold = { x: e.clientX, left: row.scrollLeft };
     });
