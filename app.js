@@ -199,10 +199,7 @@
     form.reset();
     form.querySelector('.error').textContent = '';
     setUser(name);
-    if (goal) {
-      startGoal(goal);
-      afterHome = () => toast(`Your daily goal is ${goal.toLocaleString('en-US')} calories.`);
-    }
+    if (goal) startGoal(goal);
     go('home');
   }
 
