@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=27">
+<link rel="stylesheet" href="styles.css?v=28">
 </head>
 <body>
 <div class="device" id="device">
@@ -292,6 +292,18 @@
   <button type="button" data-menu="weight" aria-label="Weight"><i style="--i: 4"></i></button>
   <button type="button" data-menu="profile" aria-label="Profile"><i style="--i: 5"></i></button>
 </nav>
+<!-- Asked before a record is deleted -->
+<div class="confirm" id="confirm">
+  <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text"></p>
+    <div class="confirm-buttons">
+      <button class="keep" id="confirm-cancel" type="button">Cancel</button>
+      <button class="delete" id="confirm-delete" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+<template id="trash"><button type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h17M9 6V3.500h6V6M5.500 6l1 14.500h11l1-14.500M10 10.500v6M14 10.500v6"/></svg></button></template>
 <!-- The phone around the app, only shown on computers and tablets -->
 <div class="hardware" aria-hidden="true">
   <span class="clock" id="clock">9:41</span>
@@ -306,6 +318,6 @@
 </div>
 <script src="articles.js?v=1"></script>
 <script src="foods.js?v=1"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

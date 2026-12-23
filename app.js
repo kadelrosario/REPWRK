@@ -32,6 +32,7 @@
       if (name) sessionStorage.setItem(KEY, name);
       else sessionStorage.removeItem(KEY);
     } catch {}
+    loadLogs();
   }
 
   /* ---------- Screens ---------- */
@@ -198,6 +199,7 @@
   function enter(form, name, goal) {
     form.reset();
     form.querySelector('.error').textContent = '';
+    if (goal) saveDeleted(name, {}); // a new account starts with nothing deleted
     setUser(name);
     if (goal) startGoal(goal);
     go('home');
@@ -410,15 +412,42 @@
   }
   const allFoods = meals => Object.values(meals || {}).flat();
   const eaten = meals => meals ? { meals, calories: addUp(allFoods(meals)).calories } : {};
-  [
-    [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8, 22.7], [9618, 69.7], [13254, 69.6], [6891, 69.5],
-    null, [17213, 69.3, 22.5, SAMPLE_MEALS.monday],
-  ].forEach((entry, i) => {
-    const date = addDays(sundayOf(today()), i - 7);
-    if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2], ...eaten(entry[3]) };
-  });
+  function loadLogs() {
+    for (const key of Object.keys(logs)) delete logs[key];
+    [
+      [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8, 22.7], [9618, 69.7], [13254, 69.6], [6891, 69.5],
+      null, [17213, 69.3, 22.5, SAMPLE_MEALS.monday],
+    ].forEach((entry, i) => {
+      const date = addDays(sundayOf(today()), i - 7);
+      if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2], ...eaten(entry[3]) };
+    });
+    logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5, ...eaten(SAMPLE_MEALS.today) };
+    for (const [key, names] of Object.entries(savedDeleted())) names.forEach(name => dropRecord(key, name));
+  }
 
-  logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5, ...eaten(SAMPLE_MEALS.today) };
+  // Deleted records are remembered on the person's device, as
+  // { 'YYYY-MM-DD': ['weight'] }, so they stay deleted after a refresh.
+  const deletedInMemory = {}; // for browsers that block storage
+  function savedDeleted() {
+    try { return JSON.parse(localStorage.getItem('repwrk-deleted-' + user)) || deletedInMemory[user] || {}; } catch {}
+    return deletedInMemory[user] || {};
+  }
+  function saveDeleted(name, deleted) {
+    deletedInMemory[name] = deleted;
+    try { localStorage.setItem('repwrk-deleted-' + name, JSON.stringify(deleted)); } catch {}
+  }
+
+  // Takes one record off a day. Calories go together with that day's meals, and
+  // a day with nothing left counts as not logged.
+  function dropRecord(key, name) {
+    const log = logs[key];
+    if (!log) return;
+    delete log[name];
+    if (name === 'calories') delete log.meals;
+    if (RECORDS.every(record => log[record] == null)) delete logs[key];
+  }
+  const RECORDS = ['steps', 'weight', 'bmi', 'calories'];
+  loadLogs();
 
   let picked = today();
   let openedOn = today();
@@ -538,7 +567,7 @@
 
     const [weight = 0, last] = latest('weight').reverse();
     set('card-weight', weight, last || weight);
-    $('card-weight-last').textContent = last ? 'Last weight Recorded: ' + last.toFixed(1) + 'kg' : 'First weigh-in';
+    $('card-weight-last').textContent = last ? 'Last weight Recorded: ' + last.toFixed(1) + 'kg' : weight ? 'First weigh-in' : 'No weight recorded yet';
   }
   fillCards();
 
@@ -668,6 +697,59 @@
     dots.forEach((dot, i) => i === active ? dot.setAttribute('aria-current', 'true') : dot.removeAttribute('aria-current'));
   }
   $('log-tiles').addEventListener('scroll', markLogDot, { passive: true });
+
+  // The trash can on each tile, and the question asked before anything is deleted.
+  let doomed = null; // the record being asked about: { name, date, button }
+  for (const name of RECORDS) {
+    const holder = make('dd', 'tile-delete', $('trash').content.cloneNode(true));
+    const button = holder.firstElementChild;
+    button.setAttribute('aria-label', 'Delete ' + (name === 'bmi' ? 'BMI' : name));
+    button.addEventListener('click', () => askDelete({ name, date: picked, button }));
+    $('tile-' + name).append(holder);
+  }
+
+  function askDelete(record) {
+    const { name, date } = doomed = record;
+    const value = logs[keyOf(date)][name];
+    const what = { steps: whole(value) + ' steps', weight: value.toFixed(1) + ' kg', bmi: 'BMI of ' + value.toFixed(1), calories: whole(value) + ' calories' }[name];
+    $('confirm-title').textContent = `Delete ${name === 'bmi' ? 'BMI' : name}?`;
+    $('confirm-text').textContent = `Your ${what} from ${say(date, { weekday: 'long', month: 'long', day: 'numeric' })}`
+      + (name === 'calories' ? ', and all the meals logged that day,' : '') + ' will be permanently deleted. This can’t be undone.';
+    hideToast();
+    $('confirm').classList.add('open');
+    document.querySelector('.phone').inert = $('menu').inert = true;
+    $('confirm-cancel').focus();
+  }
+  function closeConfirm() {
+    if (!doomed) return;
+    const { button } = doomed;
+    doomed = null;
+    $('confirm').classList.remove('open');
+    document.querySelector('.phone').inert = $('menu').inert = false;
+    button.focus({ preventScroll: true });
+  }
+  $('confirm-cancel').addEventListener('click', closeConfirm);
+  $('confirm').addEventListener('click', e => { if (e.target === $('confirm')) closeConfirm(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeConfirm(); });
+  addEventListener('hashchange', closeConfirm);
+
+  $('confirm-delete').addEventListener('click', () => {
+    if (!doomed) return;
+    const { name, date } = doomed;
+    const key = keyOf(date);
+    const place = [...$('log-tiles').children].filter(tile => !tile.hidden).indexOf($('tile-' + name));
+    closeConfirm();
+    const deleted = savedDeleted();
+    saveDeleted(user, { ...deleted, [key]: [...new Set([...(deleted[key] || []), name])] });
+    dropRecord(key, name);
+    fillCards();
+    cards[active]?.querySelectorAll('[data-to]').forEach(count);
+    showLog(picked);
+    // Stay about where the deleted tile was.
+    const stops = tileStops();
+    if (stops.length > 1) $('log-tiles').scrollLeft = stops[Math.min(place, stops.length - 1)];
+    days[picked.getDay()].focus({ preventScroll: true });
+  });
 
   // Up to seven dates with a weight, ending on this one.
   function weighIns(date) {

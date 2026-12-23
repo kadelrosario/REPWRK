@@ -64,6 +64,7 @@ a { color: inherit; text-decoration: none; }
   .hardware { display: block; position: absolute; inset: 12px; z-index: 20; color: #101713; pointer-events: none; }
   .hardware > * { position: absolute; }
   .device .scrim { position: absolute; inset: 12px; border-radius: 56px; }
+  .device .confirm { position: absolute; inset: 12px; border-radius: 56px; }
   .device .menu, .device .toast { position: absolute; width: 370px; }
   .clock { left: 32px; top: 19px; width: 76px; text-align: center; font: 600 17px/22px -apple-system, "Segoe UI", var(--body); }
   .island { left: 50%; top: 12px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
@@ -238,7 +239,7 @@ dl .current { color: #fff; background: #ff713333; }
 .log-dots button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; background: none; }
 .log-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #8b9690; transition: background .3s, transform .4s var(--spring); }
 .log-dots [aria-current]::before { background: var(--button); transform: scale(1.25); }
-.tiles .tile { display: flex; flex-direction: column; gap: 0; height: 158px; padding: 12px clamp(10px, 3.2cqw, 14px); border-radius: 16px; }
+.tiles .tile { position: relative; display: flex; flex-direction: column; gap: 0; height: 158px; padding: 12px clamp(10px, 3.2cqw, 14px); border-radius: 16px; }
 .tiles .tile[hidden] { display: none; }
 .tiles .dark { background: var(--card); color: #fff; }
 .tiles .light { background: #fff; color: #101713; box-shadow: inset 0 0 0 1px #1017131f; }
@@ -261,6 +262,17 @@ dl .current { color: #fff; background: #ff713333; }
 .tile .hint { margin-top: auto; font-size: 13px; line-height: 16px; white-space: normal; }
 .dark .hint { color: #d3dbd6; }
 .light .hint { color: #4f5a54; }
+/* The icon is small, but the area to tap is not */
+.tile-delete { position: absolute; top: 2px; right: 0; }
+.tile-delete button { display: grid; place-items: center; width: 38px; height: 40px; padding: 0; background: none; color: #4f5a54; transition: transform .15s, color .2s; }
+.dark .tile-delete button { color: #d3dbd6; }
+.tile-delete button:active { transform: scale(.85); color: var(--button); }
+@media (hover: hover) { .tile-delete button:hover { color: var(--button); } }
+@container (max-width: 365px) { /* keeps "Calories" clear of the trash can */
+  .tile dt { gap: 4px; font-size: 13px; }
+  .tile dt svg { width: 17px; }
+  .tile-delete { right: -4px; }
+}
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .log .fresh .tile, .nothing.fresh { animation: rise-in .45s var(--out) both; }
 .log .fresh .tile + .tile { animation-delay: .08s; }
@@ -312,6 +324,25 @@ dl .current { color: #fff; background: #ff713333; }
 .menu .record.open button:active { transform: scale(.95); transition: transform .1s; }
 .scrim { position: fixed; inset: 0; z-index: 9; background: #0008; opacity: 0; visibility: hidden; touch-action: none; transition: opacity .2s, visibility 0s .2s; }
 .scrim.open { opacity: 1; visibility: visible; transition: opacity .25s; }
+
+/* The question before a record is deleted */
+.confirm {
+  position: fixed; inset: 0; z-index: 11; display: grid; place-items: center; padding: 24px; background: #000a;
+  opacity: 0; visibility: hidden; touch-action: none; transition: opacity .2s, visibility 0s .2s;
+}
+.confirm.open { opacity: 1; visibility: visible; transition: opacity .2s; }
+.confirm-box {
+  width: min(100%, 320px); padding: 24px 20px 20px; border-radius: 22px; background: var(--paper); color: #101713; text-align: center;
+  box-shadow: 0 12px 32px #0009; transform: scale(.9); transition: transform .2s;
+}
+.confirm.open .confirm-box { transform: none; transition: transform .4s var(--spring); }
+.confirm h2 { font: 400 24px/1.3 var(--display); }
+.confirm p { margin-top: 8px; color: #4f5a54; font-size: 15px; line-height: 1.45; }
+.confirm-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+.confirm button { height: 46px; border-radius: 10px; font: 600 14px/1 var(--body); transition: transform .15s; }
+.confirm button:active { transform: scale(.96); }
+.confirm .keep { background: none; box-shadow: inset 0 0 0 1px #10171359; }
+.confirm .delete { background: var(--button); color: #fff; }
 
 .device:has(dialog[open]) .menu { visibility: hidden; }
 .toast {
