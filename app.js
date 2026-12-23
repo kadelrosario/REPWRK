@@ -32,6 +32,7 @@
       if (name) sessionStorage.setItem(KEY, name);
       else sessionStorage.removeItem(KEY);
     } catch {}
+    clearNewFood();
     loadLogs();
   }
 
@@ -55,6 +56,10 @@
     places[visit] = { top: pageScroller(scroller).scrollTop, left: scroller.querySelector('.note-cards')?.scrollLeft || 0 };
   }
 
+  // Add Food and the two steps of Create Food share one screen.
+  const FOOD_PAGES = ['record-food', 'create-food', 'create-food-facts'];
+  let foodSteps = null; // how many pages back Add Food is, if it is there
+
   function goBack() {
     if (visit > 0) history.back();
     else { history.replaceState(history.state, '', '#home'); show(); }
@@ -68,19 +73,25 @@
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
-    if (user && (!isPrivate || !(article || ['home', 'calories', 'record-food', 'notifications'].includes(wanted)))) {
+    if (user && (!isPrivate || !(article || ['home', 'calories', 'notifications', ...FOOD_PAGES].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
 
     // The second sign-up step needs the first one filled in.
     if (wanted === 'signup-account' && aboutProblem()) return history.replaceState(history.state, '', '#signup'), show();
 
+    // The same goes for the second step of Create Food.
+    if (wanted === 'create-food-facts' && newFoodProblem()) return history.replaceState(history.state, '', '#create-food'), show();
+
     // A page without a number is new; one with a number was reached by going back.
     if (history.state?.visit == null) {
       visit++;
       delete places[visit];
-      history.replaceState({ visit }, '');
-    } else visit = history.state.visit;
+      if (wanted === 'record-food') foodSteps = 0;
+      else if (!FOOD_PAGES.includes(wanted) || $('screen-food').hidden) foodSteps = null;
+      else if (foodSteps != null) foodSteps++;
+      history.replaceState({ visit, foodSteps }, '');
+    } else ({ visit, foodSteps = null } = history.state);
     const place = places[visit] || { top: 0, left: 0 };
 
     $('screen-auth').hidden = isPrivate;
@@ -88,7 +99,8 @@
     $('screen-notifications').hidden = wanted !== 'notifications';
     $('screen-article').hidden = !article;
     $('screen-calories').hidden = wanted !== 'calories';
-    $('screen-food').hidden = wanted !== 'record-food';
+    const wasFood = !$('screen-food').hidden;
+    $('screen-food').hidden = !FOOD_PAGES.includes(wanted);
     if (article) fillArticle(article);
     $('login-form').hidden = wanted !== 'login';
     $('signup-form').hidden = !wanted.startsWith('signup');
@@ -100,7 +112,10 @@
     }
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
-    if (wanted === 'record-food') { pickRecordDay(today()); $('food-query').value = ''; pickMeal(null); }
+    if (FOOD_PAGES.includes(wanted)) {
+      if (!wasFood) { pickRecordDay(today()); $('food-query').value = ''; pickMeal(null); }
+      showFoodPanel(wanted, wasFood);
+    }
 
     scroller = document.querySelector('.screen:not([hidden])');
     pageScroller(scroller).scrollTop = place.top;
@@ -113,6 +128,7 @@
     markMenu(wanted);
     if (wanted === 'home' && afterHome) setTimeout(afterHome);
     afterHome = null;
+    if (wanted === 'record-food') announceNewFood();
   }
 
   // Colours the menu icon of the page that is open.
@@ -130,7 +146,7 @@
   addEventListener('popstate', e => { swipedBack = !!e.hasUAVisualTransition; });
   addEventListener('hashchange', () => {
     const root = document.documentElement;
-    const toFood = location.hash === '#record-food', fromFood = !$('screen-food').hidden;
+    const toFood = FOOD_PAGES.includes(location.hash.slice(1)), fromFood = !$('screen-food').hidden;
     const swipe = user && toFood !== fromFood && !swipedBack && !calm.matches && !!document.startViewTransition;
     document.querySelector('.phone').classList.toggle('still', !!swipe);
     if (!swipe) return show();
@@ -198,7 +214,7 @@
     const { menu: name, record } = button.dataset;
     if (name === 'add') { hideToast(); return openRecord(!recordOpen()); }
     openRecord(false);
-    if (record === 'food calories') { hideToast(); calendar.close(); return go('record-food'); }
+    if (record === 'food calories') { hideToast(); calendar.close(); return $('screen-food').hidden ? go('record-food') : openAddFood(); }
     if (record) return toast(`Recording ${record} is coming soon.`);
     if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
@@ -231,7 +247,7 @@
   function enter(form, name, goal) {
     form.reset();
     form.querySelector('.error').textContent = '';
-    if (goal) saveChanges(name, {}); // a new account starts without anyone's changes
+    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); } // a new account starts without anyone's records
     setUser(name);
     if (goal) startGoal(goal);
     go('home');
@@ -452,7 +468,7 @@
   };
   const logs = {};
   function addUp(foods) {
-    const total = i => foods.reduce((sum, food) => sum + food[i], 0);
+    const total = i => Math.round(foods.reduce((sum, food) => sum + food[i], 0) * 10) / 10;
     return { calories: total(2), protein: total(3), carbs: total(4), fat: total(5) };
   }
   const allFoods = meals => Object.values(meals || {}).flat();
@@ -1102,10 +1118,11 @@
   function showChoices() {
     const typed = $('food-query').value.trim();
     const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
-    let foods = FOOD_CHOICES[foodMeal];
+    const mine = myFoods().map(asChoice);
+    let foods = [...mine, ...FOOD_CHOICES[foodMeal]]; // people's own foods suit every meal
     if (words.length) {
       const starts = ([name]) => name.toLowerCase().startsWith(words[0]);
-      foods = Object.values(FOOD_CHOICES).flat().filter(([name]) => words.every(word => name.toLowerCase().includes(word)));
+      foods = [...mine, ...Object.values(FOOD_CHOICES).flat()].filter(([name]) => words.every(word => name.toLowerCase().includes(word)));
       foods.sort((a, b) => starts(b) - starts(a)); // otherwise keeps the order of the lists
     }
     $('choices').replaceChildren(...foods.map(choiceRow));
@@ -1121,17 +1138,20 @@
   });
 
   function choiceRow(food) {
-    const [name, amount, calories] = food;
+    const [name, amount, calories, , , , description, isMine] = food;
     const plus = $('plus').content.firstElementChild.cloneNode(true);
     plus.setAttribute('aria-label', `Add ${name} to ${foodMeal}`);
     const done = make('span', 'added', `Added to ${foodMeal}`);
     done.setAttribute('aria-hidden', 'true');
     const row = make('li', '',
-      make('div', '', make('p', 'food', name), make('p', 'amounts', `${whole(calories)} cal per ${amount}`)), plus, done);
+      make('div', '',
+        make('p', 'food', name, ...(isMine ? [make('span', 'mine', 'My food')] : [])),
+        ...(description ? [make('p', 'amounts', description)] : []),
+        make('p', 'amounts', `${whole(calories)} cal per ${amount}`)), plus, done);
     let timer;
     plus.addEventListener('click', () => {
       const when = +recordDay === +today() ? '' : ' on ' + say(recordDay, { month: 'short', day: 'numeric' });
-      change(recordDay, { meal: foodMeal, food });
+      change(recordDay, { meal: foodMeal, food: food.slice(0, 6) });
       picked = foodDay = recordDay; // the homepage and the tracker open on what was just added
       meal = foodMeal;
       $('food-added').textContent = '';
@@ -1147,8 +1167,179 @@
     const tab = e.target.closest('button');
     if (tab) pickMeal(tab.dataset.meal);
   });
-  $('create-food').addEventListener('click', () => toast('Creating your own food is coming soon.'));
   $('food-back').addEventListener('click', goBack);
+
+  // Swipes between Add Food and the steps of Create Food: forward goes left, back right.
+  function showFoodPanel(name, swipe) {
+    const old = FOOD_PAGES.find(page => !$('panel-' + page).hidden);
+    for (const page of FOOD_PAGES) {
+      $('panel-' + page).getAnimations?.().forEach(animation => animation.cancel());
+      $('panel-' + page).hidden = page !== name;
+      $('panel-' + page).inert = false;
+    }
+    const adding = name === 'record-food';
+    $(adding ? 'mode-add' : 'mode-create').setAttribute('aria-current', 'page');
+    $(adding ? 'mode-create' : 'mode-add').removeAttribute('aria-current');
+    if (name === 'create-food-facts') describeServing();
+    if (!swipe || old === name || calm.matches || !document.body.animate) return;
+    const side = FOOD_PAGES.indexOf(name) > FOOD_PAGES.indexOf(old) ? 1 : -1;
+    const timing = { duration: 450, easing: 'cubic-bezier(.32, .72, 0, 1)' };
+    const leaving = $('panel-' + old);
+    leaving.hidden = false; // stays for the swipe only
+    leaving.inert = true;
+    leaving.animate([{ transform: 'none' }, { transform: `translateX(${-110 * side}%)` }], timing)
+      .onfinish = () => { leaving.hidden = true; leaving.inert = false; };
+    $('panel-' + name).animate([{ transform: `translateX(${110 * side}%)` }, { transform: 'none' }], timing);
+  }
+  // Add Food is usually a page or two back, so this returns to it and the back
+  // button there still leads out.
+  function openAddFood() {
+    if (location.hash === '#record-food') return;
+    if (foodSteps) history.go(-foodSteps); else location.replace('#record-food');
+  }
+  $('mode-add').addEventListener('click', openAddFood);
+  $('mode-create').addEventListener('click', () => { if (location.hash === '#record-food') go('create-food'); });
+
+  /* ---------- Create Food ---------- */
+  // People's own foods are kept on their device, newest first. The nutrition facts
+  // are for one serving, and `qty` is how many servings they have at a time.
+  const myFoodsInMemory = {}; // for browsers that block storage
+  function myFoods() {
+    try { return JSON.parse(localStorage.getItem('repwrk-foods-' + user)) || myFoodsInMemory[user] || []; } catch {}
+    return myFoodsInMemory[user] || [];
+  }
+  function saveMyFoods(name, foods) {
+    myFoodsInMemory[name] = foods;
+    try { localStorage.setItem('repwrk-foods-' + name, JSON.stringify(foods)); } catch {}
+  }
+  // The same format as the foods in foods.js, plus a description and a mark.
+  function asChoice({ name, description, size, unit, qty, facts }) {
+    const times = key => Math.round((facts[key] || 0) * qty * 10) / 10;
+    const serving = servingText(size, unit);
+    const amount = !serving ? plural(qty) : qty === 1 ? serving : `${qty} × ${serving}`;
+    return [name, amount, Math.round(facts.calories * qty), times('protein'), times('carbs'), times('fat'), description, true];
+  }
+  const servingText = (size, unit) => size ? size + (/^(g|kg|mg|ml|l|oz)$/i.test(unit) ? '' : ' ') + unit : '';
+  const plural = qty => `${qty} serving${qty === 1 ? '' : 's'}`;
+
+  // [key, label, unit]
+  const MAIN_FACTS = [['protein', 'Protein', 'g'], ['carbs', 'Total Carbs', 'g'], ['fat', 'Total Fat', 'g']];
+  const MORE_FACTS = [
+    ['More about fat', [['saturated', 'Saturated', 'g'], ['trans', 'Trans', 'g'], ['polyunsaturated', 'Polyunsaturated', 'g'], ['monounsaturated', 'Monounsaturated', 'g']]],
+    ['More about carbs', [['fiber', 'Dietary Fiber', 'g'], ['sugars', 'Sugars', 'g'], ['addedSugars', 'Added Sugars', 'g'], ['sugarAlcohols', 'Sugar Alcohols', 'g']]],
+    ['Heart and salt', [['cholesterol', 'Cholesterol', 'mg'], ['sodium', 'Sodium', 'mg'], ['potassium', 'Potassium', 'mg']]],
+    ['Vitamins and minerals', [['vitaminA', 'Vitamin A', '%'], ['vitaminC', 'Vitamin C', '%'], ['vitaminD', 'Vitamin D', '%'], ['calcium', 'Calcium', '%'], ['iron', 'Iron', '%']]],
+  ];
+  const ALL_FACTS = [['calories', 'Calories', ''], ...MAIN_FACTS, ...MORE_FACTS.flatMap(([, facts]) => facts)];
+
+  function factField([key, label, unit]) {
+    const input = make('input');
+    Object.assign(input, { id: 'fact-' + key, type: 'text', inputMode: 'decimal', maxLength: 7, placeholder: '0', enterKeyHint: 'next' });
+    const name = make('label', '', label, make('span', 'spoken', unit === '%' ? ' in percent' : ' in ' + unit));
+    name.htmlFor = input.id;
+    const suffix = make('span', 'unit', unit);
+    suffix.setAttribute('aria-hidden', 'true');
+    return make('div', 'fact', name, make('div', 'fact-box', input, suffix));
+  }
+  $('facts-main').append(...MAIN_FACTS.map(factField));
+  $('facts-more').append(...MORE_FACTS.map(([title, facts]) => make('details', 'facts-group spot',
+    make('summary', '', title, make('span', 'filled-in', 'Optional')), make('div', 'facts-grid', ...facts.map(factField)))));
+
+  // A typed number, nothing for an empty field, or NaN.
+  function typed(id) {
+    const text = $(id).value.trim().replace(',', '.');
+    if (!text) return null;
+    return /^(\d+\.?\d*|\.\d+)$/.test(text) ? +text : NaN;
+  }
+
+  // The first thing wrong in a step, as [message, field], or nothing.
+  function newFoodProblem() {
+    const name = $('new-name').value.trim();
+    if (!name) return ['Enter a name for your food.', $('new-name')];
+    const taken = [...myFoods().map(food => food.name), ...Object.values(FOOD_CHOICES).flat().map(food => food[0])];
+    if (taken.some(other => other.toLowerCase() === name.toLowerCase())) return ['There is already a food with this name.', $('new-name')];
+    const size = typed('new-size'), unit = $('new-unit').value.trim();
+    if (size != null && !(size > 0)) return ['Enter a serving size like 100.', $('new-size')];
+    if (size != null && !unit) return ['Enter the unit, like g or ml.', $('new-unit')];
+    if (size == null && unit) return ['Enter the serving size too.', $('new-size')];
+    const qty = typed('new-qty');
+    if (qty == null) return ['Enter how many servings you will have.', $('new-qty')];
+    if (!(qty > 0 && qty <= 100)) return ['Enter a number of servings from 0.1 to 100.', $('new-qty')];
+  }
+  function factsProblem() {
+    const calories = typed('fact-calories');
+    if (calories == null) return ['Enter the calories.', $('fact-calories')];
+    if (!(calories <= 5000)) return ['Enter calories from 0 to 5,000.', $('fact-calories')];
+    if (calories * typed('new-qty') > 10000) return ['That is over 10,000 calories. Check the number of servings.', $('fact-calories')];
+    for (const [key, label] of ALL_FACTS) {
+      if (Number.isNaN(typed('fact-' + key))) return [`Enter a number for ${label}, or leave it empty.`, $('fact-' + key)];
+    }
+  }
+
+  // Shows what is wrong right below the field.
+  function failField(panel, [message, field]) {
+    const spot = field.closest('.spot');
+    if (spot.tagName === 'DETAILS') spot.open = true;
+    spot.append(panel.querySelector('.error'));
+    field.setAttribute('aria-invalid', 'true');
+    fail(panel, message, field);
+  }
+  function clearErrors() {
+    for (const error of $('create-form').querySelectorAll('.error')) error.textContent = '';
+    for (const field of $('create-form').querySelectorAll('[aria-invalid]')) field.removeAttribute('aria-invalid');
+  }
+
+  // What the numbers are for, and what one tap on the plus will record.
+  function describeServing() {
+    const serving = servingText(typed('new-size'), $('new-unit').value.trim());
+    const qty = typed('new-qty'), calories = typed('fact-calories');
+    $('facts-for').textContent = $('new-name').value.trim() + ' · values for 1 serving' + (serving ? ` (${serving})` : '');
+    $('facts-total').textContent = qty !== 1 && calories > 0 ? `${plural(qty)} = ${whole(Math.round(calories * qty))} cal` : '';
+  }
+  function countFacts() {
+    for (const group of $('facts-more').children) {
+      const count = [...group.querySelectorAll('input')].filter(input => input.value.trim()).length;
+      group.querySelector('.filled-in').textContent = count ? count + ' added' : 'Optional';
+    }
+  }
+  function clearNewFood() {
+    $('create-form').reset();
+    clearErrors();
+    countFacts();
+    for (const group of $('facts-more').children) group.open = false;
+  }
+  $('create-form').addEventListener('input', () => { clearErrors(); describeServing(); countFacts(); });
+
+  let newFood = null; // just saved, to point out on Add Food
+  $('create-form').addEventListener('submit', e => {
+    e.preventDefault();
+    clearErrors();
+    const first = location.hash === '#create-food';
+    const problem = first ? newFoodProblem() : factsProblem();
+    if (problem) return failField($(first ? 'panel-create-food' : 'panel-create-food-facts'), problem);
+    document.activeElement?.blur(); // puts the keyboard away
+    if (first) return go('create-food-facts');
+    const facts = {};
+    for (const [key] of ALL_FACTS) if (typed('fact-' + key) != null) facts[key] = typed('fact-' + key);
+    newFood = $('new-name').value.trim();
+    saveMyFoods(user, [{
+      name: newFood, description: $('new-description').value.trim(),
+      size: typed('new-size'), unit: $('new-unit').value.trim(), qty: typed('new-qty'), facts,
+    }, ...myFoods()]);
+    clearNewFood();
+    openAddFood();
+  });
+
+  function announceNewFood() {
+    if (!newFood) return;
+    const name = newFood;
+    newFood = null;
+    $('food-query').value = '';
+    if (!foodMeal) return toast(`${name} is saved. Pick a meal to add it.`);
+    showChoices(); // the new food is first
+    restart($('choices').firstChild, 'filled');
+    toast(`${name} is saved in your foods.`);
+  }
 
   // Changing the goal happens right on the card, in place of the button.
   function closeGoal() {

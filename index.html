@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=41">
+<link rel="stylesheet" href="styles.css?v=42">
 </head>
 <body>
 <div class="device" id="device">
@@ -246,9 +246,12 @@
     </header>
     <section class="add-food" id="add-food">
       <div class="food-modes">
-        <h1>ADD FOOD</h1>
-        <button type="button" id="create-food">CREATE FOOD</button>
+        <h1 class="spoken">Food</h1>
+        <button type="button" id="mode-add"><span>ADD FOOD</span></button>
+        <button type="button" id="mode-create"><span>CREATE FOOD</span></button>
       </div>
+      <div class="food-panels">
+      <div class="food-panel" id="panel-record-food">
       <div class="food-date" id="food-date">
         <button class="turn" type="button" data-turn="-1" aria-label="Previous day"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M17 3.500v17L6 12z"/></svg></button>
         <button type="button" id="food-date-open" aria-haspopup="dialog">
@@ -271,6 +274,46 @@
       <ul class="choices" id="choices" hidden></ul>
       <p class="no-match" id="no-match" role="status"></p>
       <p class="spoken" id="food-added" role="status"></p>
+      </div>
+      <form class="create-form" id="create-form" novalidate autocomplete="off">
+        <div class="food-panel" id="panel-create-food" hidden>
+          <h2>Create your Food</h2>
+          <div class="spot"><label for="new-name">Name <i>required</i></label>
+            <input id="new-name" type="text" maxlength="40" enterkeyhint="next"></div>
+          <div class="spot"><label for="new-description">Description <i>optional</i></label>
+            <input id="new-description" type="text" maxlength="80" enterkeyhint="next"></div>
+          <div class="spot">
+            <div class="pair">
+              <div><label for="new-size">Serving Size</label><input id="new-size" type="text" inputmode="decimal" maxlength="7" placeholder="ex: 100, 1, 200" enterkeyhint="next"></div>
+              <div><label for="new-unit">Unit</label><input id="new-unit" type="text" maxlength="12" autocapitalize="none" placeholder="ex: g, kg, ml" enterkeyhint="next"></div>
+            </div>
+          </div>
+          <div class="spot"><label for="new-qty">Serving (Qty) <i>required</i></label>
+            <input id="new-qty" type="text" inputmode="decimal" maxlength="5" enterkeyhint="next"></div>
+          <div class="serving-help">
+            <p><b>Serving Size:</b> The amount of food or drink considered one serving, usually measured in grams, millilitres, cups, or pieces.</p>
+            <p><b>Serving (Qty):</b> The number of servings you will consume.</p>
+          </div>
+          <p class="error" role="alert"></p>
+          <button class="primary" type="submit">NEXT</button>
+        </div>
+        <div class="food-panel" id="panel-create-food-facts" hidden>
+          <h2>Nutrition Facts</h2>
+          <p class="facts-for" id="facts-for"></p>
+          <div class="spot">
+            <div class="facts-calories">
+              <label for="fact-calories">Calories <i>required</i></label>
+              <input id="fact-calories" type="text" inputmode="numeric" maxlength="5" placeholder="0" enterkeyhint="next">
+              <p id="facts-total" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="spot"><div class="facts-main" id="facts-main"></div></div>
+          <div id="facts-more"></div>
+          <p class="error" role="alert"></p>
+          <button class="primary" type="submit">SAVE</button>
+        </div>
+      </form>
+      </div>
     </section>
   </main>
 
@@ -357,6 +400,6 @@
 </div>
 <script src="articles.js?v=2"></script>
 <script src="foods.js?v=4"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
