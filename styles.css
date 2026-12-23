@@ -455,11 +455,8 @@ dl .current { color: #fff; background: #ff713333; }
 .notes:last-child { padding-bottom: calc(60px + 28px + var(--menu-gap)); }
 .notes h2 { padding: 0 clamp(16px, 5.5cqw, 24px); font: 400 clamp(27px, 8cqw, 35px)/1.4 var(--display); }
 .notes-head { display: flex; align-items: center; justify-content: space-between; padding-right: clamp(16px, 5.5cqw, 24px); }
-.see-more {
-  position: relative; display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 10px 0 14px; border-radius: 9px;
-  background: var(--button); color: #fff; font: 600 13px/1 var(--body); white-space: nowrap; transition: transform .15s;
-}
-.see-more::after { content: ""; position: absolute; inset: -6px; }
+.see-more { position: relative; color: var(--orange); font: 600 15px/20px var(--body); white-space: nowrap; transition: transform .15s; }
+.see-more::after { content: ""; position: absolute; inset: -12px; } /* easy to tap */
 .see-more:active { transform: scale(.95); }
 /* The page with every article, by topic */
 .notes-page-title { padding: 24px clamp(16px, 5.5cqw, 24px) 0; font: 400 clamp(27px, 8cqw, 35px)/1.4 var(--display); }
