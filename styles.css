@@ -182,8 +182,8 @@ dl div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 1
 dd, dt { white-space: nowrap; }
 dl .current { color: #fff; background: #ff713333; }
 
-.weight .big { position: relative; width: max-content; margin: 0 auto; }
-.weight small { position: absolute; left: calc(100% + 6px); bottom: 3.6cqw; color: var(--orange); font: 18px/1.2 var(--body); }
+.weight .big { position: relative; width: max-content; margin: 0 auto; font-size: 31cqw; }
+.weight small { position: absolute; left: calc(100% + 6px); bottom: 5.8cqw; color: var(--orange); font: 18px/1.2 var(--body); }
 .last { margin-top: 12px; color: var(--soft); font-size: clamp(14px, 3.6cqw, 16px); line-height: 1.35; }
 
 .dots { position: absolute; left: 50%; bottom: 6px; display: flex; transform: translateX(-50%); }
