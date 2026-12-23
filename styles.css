@@ -259,8 +259,8 @@ dl .current { color: #fff; background: #ff713333; }
 .menu {
   position: fixed; z-index: 10; left: 50%; bottom: var(--menu-gap); width: min(100% - 24px, 420px); height: 60px;
   display: grid; grid-template-columns: repeat(3, 1fr) 76px repeat(3, 1fr);
-  padding: 0 6px; border-radius: 22px; background: var(--card); color: var(--paper); transform: translateX(-50%);
-  box-shadow: 0 0 0 1px #ffffff1f, 0 8px 24px #000a;
+  padding: 0 6px; border-radius: 22px; background: var(--paper); color: var(--card); transform: translateX(-50%);
+  box-shadow: 0 0 0 1px #10171326, 0 6px 24px #000a; /* sets it apart from the off-white cards */
   -webkit-tap-highlight-color: transparent;
 }
 .menu button { display: grid; place-items: center; height: 60px; padding: 0; background: none; transition: transform .15s; }
@@ -271,8 +271,8 @@ dl .current { color: #fff; background: #ff713333; }
   -webkit-mask: url("assets/menu.png") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
   mask: url("assets/menu.png") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
 }
-.menu [aria-current] { color: var(--orange); }
-.menu .add { width: 60px; justify-self: center; border-radius: 50%; background: var(--button); }
+.menu [aria-current] { color: var(--button); }
+.menu .add { width: 60px; justify-self: center; border-radius: 50%; background: var(--button); color: #fff; }
 
 /* The plus button's pop-up: it grows out of the button, which turns into a cross */
 .menu .add svg { transition: transform .4s var(--spring); }
