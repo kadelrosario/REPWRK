@@ -311,6 +311,46 @@ dl .current { color: #fff; background: #ff713333; }
 .toast:empty { visibility: hidden; }
 .toast.in { animation: toast .35s var(--out); }
 
+/* ---------- Calorie Tracker ---------- */
+.day-card { height: auto; min-height: 0; margin: 24px clamp(16px, 5.5cqw, 24px) 0; padding: 56px clamp(18px, 7cqw, 32px) 24px; animation: rise .6s var(--out) both; }
+.day-card h3 { margin-top: 12px; color: var(--soft); font: 400 clamp(15px, 3.8cqw, 16px)/1.4 var(--body); }
+.day-macros { max-width: 190px; margin: 4px auto 0; }
+.day-macros div { padding: 3px 12px; }
+.day-macros dd { color: #fff; font: 16px/1.3 var(--display); }
+.day-card .primary { width: 220px; max-width: 100%; margin: 16px auto 0; font: 600 14px/1 var(--body); letter-spacing: 0; }
+.day-card form { width: 100%; max-width: 260px; margin: 14px auto 0; text-align: left; }
+.day-card .error { margin: -8px 0 6px; }
+.goal-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.day-card .goal-buttons .primary { width: 100%; margin: 0; }
+.cancel { height: 42px; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px #ffffff59; font: 600 14px/1 var(--body); }
+.tracker-title { padding: 24px clamp(16px, 5.5cqw, 24px) 0; font: 400 clamp(25px, 7cqw, 31px)/1.4 var(--display); }
+.week.tracker { margin-top: 10px; margin-bottom: calc(60px + 28px + var(--menu-gap)); }
+.tracker .week-head { min-height: 48px; }
+.meals { padding: 14px clamp(10px, 3.4cqw, 14px) 16px; background: #8b9690; }
+.meal-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(8px, 4cqw, 20px); padding: 0 clamp(0px, 2cqw, 10px); }
+.meal-tabs button {
+  position: relative; height: 38px; padding: 0; border-radius: 10px; background: none; box-shadow: inset 0 0 0 1px #ffffffb3;
+  color: #fff; font: 14px/1 var(--display); transition: background .25s, box-shadow .25s, transform .15s;
+}
+.meal-tabs button::after { content: ""; position: absolute; inset: -4px 0; }
+.meal-tabs [aria-pressed=true] { background: var(--button); box-shadow: none; }
+.meal-tabs button:active { transform: scale(.95); }
+.meal { margin-top: 14px; padding: 16px clamp(12px, 3.6cqw, 16px) 6px; border-radius: 18px; background: var(--paper); }
+.meal h3 { font: 400 clamp(18px, 4.8cqw, 20px)/1.3 var(--display); }
+.meal .meal-macros { display: flex; justify-content: space-between; max-width: none; margin: 6px 0 8px; color: #101713; }
+.meal-macros div { align-items: baseline; gap: 6px; padding: 0; }
+.meal-macros dt { font-size: 13px; }
+.meal-macros dd { color: var(--card); font: 17px/1.3 var(--display); }
+.foods { margin: 0; padding: 0; list-style: none; }
+.foods li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; }
+.foods li + li { border-top: 1px solid #10171399; }
+.food { font-size: 15px; line-height: 1.35; }
+.amounts { color: #3f4a44; font-size: 13px; line-height: 1.4; }
+.foods b { flex: none; color: var(--card); font: 400 17px/1.3 var(--display); }
+.no-food { padding: 44px 0 54px; text-align: center; font-size: 16px; }
+.no-food::first-letter { text-transform: uppercase; }
+.meal.fresh > * { animation: rise-in .4s var(--out) both; }
+
 /* ---------- Coaching ---------- */
 .coaching {
   margin: 28px clamp(16px, 5.5cqw, 24px) 0; padding: 26px clamp(18px, 7cqw, 32px) 28px;

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
 <div class="device" id="device">
@@ -79,7 +79,7 @@
           <div class="gauge">
             <div class="marker" id="card-calories-marker"><p id="card-calories" data-to="1600">1,600</p></div>
             <div class="bar"><i id="card-calories-bar"></i></div>
-            <div class="ends"><span>0</span><span>2,200</span></div>
+            <div class="ends"><span>0</span><span id="card-calories-goal">2,200</span></div>
           </div>
           <p class="left" id="card-calories-note"><b>600</b> calories left before the end of the day</p>
           <p class="note">The average daily calorie requirement is around 2,000–3,000 calories for men and 1,600–2,400 calories for women, depending on age, activity level, and lifestyle.</p>
@@ -164,6 +164,50 @@
     </section>
   </main>
 
+  <main class="screen" id="screen-calories" hidden>
+    <header>
+      <a class="icon" href="#notifications" aria-label="Notifications"><img class="bell" src="assets/bell.png" alt=""></a>
+      <img class="logo" src="assets/logo.png?v=2" alt="REPWRK">
+    </header>
+
+    <section class="card calories day-card" id="day-card" aria-labelledby="day-title">
+      <h2 id="day-title">DAILY CALORIES</h2>
+      <div class="gauge">
+        <div class="marker" id="day-marker"><p id="day-calories">0</p></div>
+        <div class="bar"><i id="day-bar"></i></div>
+        <div class="ends"><span>0</span><span id="day-goal">2,200</span></div>
+      </div>
+      <h3>Total Macros</h3>
+      <dl class="day-macros" id="day-macros"></dl>
+      <button class="primary" id="goal-open" type="button">Change my Calorie Goal</button>
+      <form id="goal-form" novalidate hidden>
+        <label for="goal-input">Daily calorie goal</label>
+        <input id="goal-input" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
+        <p class="error" role="alert"></p>
+        <div class="goal-buttons">
+          <button class="primary" type="submit">Save</button>
+          <button class="cancel" id="goal-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <h1 class="tracker-title">Calorie Tracker</h1>
+    <section class="week tracker" id="food-week" aria-labelledby="food-title">
+      <div class="week-head"><h2 id="food-title" aria-live="polite">This Week</h2></div>
+      <div id="food-body">
+        <div class="days" id="food-days" role="group" aria-label="Choose a day"></div>
+        <div class="meals">
+          <div class="meal-tabs" id="meal-tabs" role="group" aria-label="Choose a meal">
+            <button type="button" data-meal="breakfast">BREAKFAST</button>
+            <button type="button" data-meal="lunch">LUNCH</button>
+            <button type="button" data-meal="dinner">DINNER</button>
+          </div>
+          <div class="meal" id="meal" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
   <main class="screen" id="screen-article" hidden>
     <header>
       <button class="icon back" id="article-back" type="button" aria-label="Go back">
@@ -184,9 +228,9 @@
 
   <main class="screen" id="screen-notifications" hidden>
     <header>
-      <a class="icon" href="#home" aria-label="Go back">
+      <button class="icon back" id="notifications-back" type="button" aria-label="Go back">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#101713" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
-      </a>
+      </button>
       <img class="logo" src="assets/logo.png?v=2" alt="REPWRK">
     </header>
     <p class="empty">No notifications yet</p>
@@ -236,6 +280,7 @@
 </div>
 </div>
 <script src="articles.js?v=1"></script>
-<script src="app.js?v=12"></script>
+<script src="foods.js?v=1"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

@@ -67,7 +67,7 @@
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
-    if (user && (!isPrivate || !(article || ['home', 'notifications'].includes(wanted)))) {
+    if (user && (!isPrivate || !(article || ['home', 'calories', 'notifications'].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
 
@@ -83,6 +83,7 @@
     $('screen-home').hidden = wanted !== 'home';
     $('screen-notifications').hidden = wanted !== 'notifications';
     $('screen-article').hidden = !article;
+    $('screen-calories').hidden = wanted !== 'calories';
     if (article) fillArticle(article);
     $('login-form').hidden = wanted !== 'login';
     $('signup-form').hidden = wanted !== 'signup';
@@ -90,7 +91,8 @@
       tab.toggleAttribute('aria-current', tab.dataset.tab === wanted);
       if (tab.dataset.tab === wanted) tab.setAttribute('aria-current', 'page');
     }
-    if (wanted === 'home') { openCards(); pickDate(picked); }
+    if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
+    if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
 
     scroller = document.querySelector('.screen:not([hidden])');
     pageScroller(scroller).scrollTop = place.top;
@@ -100,8 +102,10 @@
     $('menu').hidden = !isPrivate;
     hideToast();
     openRecord(false);
-    const home = document.querySelector('[data-menu=home]');
-    if (wanted === 'home') home.setAttribute('aria-current', 'page'); else home.removeAttribute('aria-current');
+    for (const button of document.querySelectorAll('[data-menu]')) {
+      if (button.dataset.menu === wanted) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
     if (wanted === 'home' && afterHome) setTimeout(afterHome);
     afterHome = null;
   }
@@ -136,7 +140,6 @@
   const menu = {
     home() { scrollHome(); scrollToCard(0); },
     calendar() { scrollHome($('week')); openCalendar(); },
-    calories() { scrollHome(); scrollToCard(1); },
     training() { scrollHome(document.querySelector('#screen-home .notes')); },
     weight() { scrollHome(); scrollToCard(3); },
   };
@@ -163,6 +166,12 @@
     if (record) return toast(`Recording ${record} is coming soon.`);
     if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
+    if (name === 'calories') { // the tracker has its own page, and opens on today
+      foodDay = today();
+      if (location.hash !== '#calories') return go('calories');
+      pickFoodDay(foodDay);
+      return pageScroller($('screen-calories')).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+    }
     if (location.hash === '#home') return menu[name]();
     afterHome = menu[name];
     go('home');
@@ -337,16 +346,23 @@
   // weight, bmi and calories are all optional. The big cards at the top read
   // today's entry from here too, so both places always show the same numbers.
   // These are sample entries until people can record their own.
+  // Calories are never typed in here: they are the sum of that day's meals.
   const logs = {};
+  function addUp(foods) {
+    const total = i => foods.reduce((sum, food) => sum + food[i], 0);
+    return { calories: total(2), protein: total(3), carbs: total(4), fat: total(5) };
+  }
+  const allFoods = meals => Object.values(meals || {}).flat();
+  const eaten = meals => meals ? { meals, calories: addUp(allFoods(meals)).calories } : {};
   [
     [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8, 22.7], [9618, 69.7], [13254, 69.6], [6891, 69.5],
-    null, [17213, 69.3, 22.5, 1850],
+    null, [17213, 69.3, 22.5, SAMPLE_MEALS.monday],
   ].forEach((entry, i) => {
     const date = addDays(sundayOf(today()), i - 7);
-    if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2], calories: entry[3] };
+    if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2], ...eaten(entry[3]) };
   });
 
-  logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5, calories: 1600 };
+  logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5, ...eaten(SAMPLE_MEALS.today) };
 
   let picked = today();
   let openedOn = today();
@@ -365,30 +381,47 @@
 
   function pickDate(date) {
     picked = date;
+    showWeek(days, $('week-title'), date);
+    showLog(date);
+  }
+
+  // Both week strips, here and on the Calorie Tracker, are filled the same way.
+  function showWeek(buttons, title, date) {
     const first = sundayOf(date);
-    $('week-title').textContent = weekTitle(first);
-    days.forEach((button, i) => {
+    title.textContent = weekTitle(first);
+    buttons.forEach((button, i) => {
       const day = addDays(first, i);
       button.lastChild.textContent = day.getDate();
       button.setAttribute('aria-label', fullDate(day));
       button.setAttribute('aria-pressed', +day === +date);
     });
-    showLog(date);
   }
 
-  const days = DAY_NAMES.map((name, i) => {
+  const buildDays = (box, pick) => DAY_NAMES.map((name, i) => {
     const button = document.createElement('button');
     const label = document.createElement('span');
     button.type = 'button';
     label.textContent = name;
     button.append(label, document.createTextNode(''));
-    button.addEventListener('click', () => pickDate(addDays(sundayOf(picked), i)));
-    $('days').append(button);
+    button.addEventListener('click', () => pick(i));
+    box.append(button);
     return button;
   });
+  const days = buildDays($('days'), i => pickDate(addDays(sundayOf(picked), i)));
 
   const STEP_MARK = 7000; // the healthy-steps number used on the Daily Steps card
-  const CALORIE_LIMIT = 2200; // the top of the Daily Calories card
+
+  // The calorie goal: 2,200 until someone changes it, then kept on their device.
+  const goalKey = () => 'repwrk-goal-' + user;
+  function calorieGoal() {
+    try { return +localStorage.getItem(goalKey()) || savedGoals[goalKey()] || 2200; } catch { return savedGoals[goalKey()] || 2200; }
+  }
+  const savedGoals = {}; // for browsers that block storage
+  function saveGoal(goal) {
+    savedGoals[goalKey()] = goal;
+    try { localStorage.setItem(goalKey(), goal); } catch {}
+  }
+
   const BMI_RANGES = [['Underweight', 18.5], ['Normal weight', 25], ['Overweight', 30], ['Obesity', Infinity]];
   const whole = n => n.toLocaleString('en-US');
 
@@ -407,11 +440,13 @@
     set('card-steps', steps);
     note('card-steps-note', steps - STEP_MARK, steps < STEP_MARK ? ' steps to the 7,000 mark' : ' steps past the 7,000 mark');
 
-    const left = CALORIE_LIMIT - calories;
-    const share = Math.min(100, calories / CALORIE_LIMIT * 100);
+    const goal = calorieGoal();
+    const left = goal - calories;
+    const share = Math.min(100, calories / goal * 100);
+    $('card-calories-goal').textContent = whole(goal);
     set('card-calories', calories);
     $('card-calories-bar').style.width = share + '%';
-    $('card-calories-marker').style.left = Math.min(92, Math.max(8, share)) + '%';
+    $('card-calories-marker').style.left = Math.min(87, Math.max(8, share)) + '%';
     note('card-calories-note', left, left < 0 ? ' calories over for today' : ' calories left before the end of the day');
 
     const bmi = latest('bmi').pop() || 0;
@@ -467,9 +502,10 @@
     }
 
     if (fillTile('calories', calories, calories && whole(calories))) {
-      const left = CALORIE_LIMIT - calories;
-      $('log-calories-meter').style.width = Math.min(100, calories / CALORIE_LIMIT * 100) + '%';
-      $('log-calories-hint').textContent = whole(Math.abs(left)) + (left < 0 ? ' over ' : ' left of ') + whole(CALORIE_LIMIT);
+      const goal = calorieGoal();
+      const left = goal - calories;
+      $('log-calories-meter').style.width = Math.min(100, calories / goal * 100) + '%';
+      $('log-calories-hint').textContent = whole(Math.abs(left)) + (left < 0 ? ' over ' : ' left of ') + whole(goal);
     }
 
     const shown = [...tiles.children].filter(tile => !tile.hidden);
@@ -595,10 +631,13 @@
       .formatToParts(new Date()).filter(part => ['hour', 'minute'].includes(part.type)).map(part => part.value).join(':');
     if (document.hidden || +now === +openedOn) return;
     const wasToday = +picked === +openedOn;
+    const foodWasToday = +foodDay === +openedOn;
     openedOn = now;
     fillCards();
     if (location.hash === '#home') openCards();
     pickDate(wasToday ? now : picked);
+    if (foodWasToday) foodDay = now;
+    if (location.hash === '#calories') pickFoodDay(foodDay);
   }
   document.addEventListener('visibilitychange', keepTime);
   setInterval(keepTime, 1000); // also catches midnight while the app is open
@@ -606,68 +645,145 @@
 
   // Swipe right for the week before, left for the week after. Swiping on the
   // tiles never changes the week: it moves through that day's records.
-  const week = $('week');
-  const body = $('week-body');
-  let swipe = null;
-  let swiped = false;
+  function swipeWeeks(week, body, turn) {
+    let swipe = null;
+    let swiped = false;
 
-  function slideFrom(from) {
-    if (calm.matches || !body.animate) return;
-    body.animate(
-      [{ transform: `translateX(${from}px)` }, { transform: 'none' }],
-      { duration: 180, easing: 'ease-out' });
+    function slideFrom(from) {
+      if (calm.matches || !body.animate) return;
+      body.animate(
+        [{ transform: `translateX(${from}px)` }, { transform: 'none' }],
+        { duration: 180, easing: 'ease-out' });
+    }
+
+    week.addEventListener('pointerdown', e => {
+      swiped = false;
+      if (!e.isPrimary || e.button) return;
+      const tiles = e.target.closest('.tiles');
+      if (tiles && e.pointerType !== 'mouse') return; // fingers scroll the tiles natively
+      if (tiles) stopGlide();
+      swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false, tiles, left: tiles && tiles.scrollLeft, trail: [] };
+    });
+    week.addEventListener('pointermove', e => {
+      if (!swipe || !e.isPrimary) return;
+      swipe.dx = (e.clientX - swipe.x) / fit;
+      if (!swipe.on) {
+        if (Math.abs(swipe.dx) < 10 || Math.abs(swipe.dx) < Math.abs(e.clientY - swipe.y)) return;
+        swipe.on = swiped = true;
+        week.setPointerCapture(e.pointerId);
+      }
+      if (swipe.tiles) {
+        swipe.tiles.classList.add('gliding');
+        swipe.tiles.scrollLeft = swipe.left - swipe.dx;
+        swipe.trail = [...swipe.trail.filter(p => e.timeStamp - p.at < 100), { x: e.clientX, at: e.timeStamp }];
+        return;
+      }
+      body.style.transform = `translateX(${swipe.dx}px)`;
+    });
+    function endSwipe(e) {
+      if (!swipe) return;
+      const { dx, on, tiles, trail } = swipe;
+      swipe = null;
+      if (tiles) {
+        if (!$('log-dots').children.length) return stopGlide();
+        // Speed over the last moment of the drag, then on to the stop it was heading for.
+        const recent = trail.filter(p => e.timeStamp - p.at < 100);
+        const speed = recent.length > 1 ? (recent[0].x - e.clientX) / fit / Math.max(16, e.timeStamp - recent[0].at) : 0;
+        const heading = tiles.scrollLeft + speed * 160;
+        const stop = tileStops().reduce((best, s) => Math.abs(s - heading) < Math.abs(best - heading) ? s : best);
+        return glideTo(stop, speed);
+      }
+      if (!on) return;
+      body.style.transform = '';
+      if (e.type === 'pointercancel' || Math.abs(dx) < 50) return slideFrom(dx);
+      const side = Math.sign(dx) * week.clientWidth;
+      turn(dx < 0 ? 7 : -7);
+      slideFrom(-side);
+    }
+    week.addEventListener('pointerup', endSwipe);
+    week.addEventListener('pointercancel', endSwipe);
+    // Letting go of a swipe on top of a day or the calendar button is not a tap.
+    week.addEventListener('click', e => {
+      if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; }
+    }, true);
+  }
+  swipeWeeks($('week'), $('week-body'), n => pickDate(addDays(picked, n)));
+
+  /* ---------- Calorie Tracker ---------- */
+  let foodDay = today();
+  let meal = 'breakfast';
+  const foodDays = buildDays($('food-days'), i => pickFoodDay(addDays(sundayOf(foodDay), i)));
+  swipeWeeks($('food-week'), $('food-body'), n => pickFoodDay(addDays(foodDay, n)));
+
+  function pickFoodDay(date) {
+    foodDay = date;
+    showWeek(foodDays, $('food-title'), date);
+    showDayCard();
+    showMeal();
   }
 
-  week.addEventListener('pointerdown', e => {
-    swiped = false;
-    if (!e.isPrimary || e.button) return;
-    const tiles = e.target.closest('.tiles');
-    if (tiles && e.pointerType !== 'mouse') return; // fingers scroll the tiles natively
-    if (tiles) stopGlide();
-    swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false, tiles, left: tiles && tiles.scrollLeft, trail: [] };
-  });
-  week.addEventListener('pointermove', e => {
-    if (!swipe || !e.isPrimary) return;
-    swipe.dx = (e.clientX - swipe.x) / fit;
-    if (!swipe.on) {
-      if (Math.abs(swipe.dx) < 10 || Math.abs(swipe.dx) < Math.abs(e.clientY - swipe.y)) return;
-      swipe.on = swiped = true;
-      week.setPointerCapture(e.pointerId);
-    }
-    if (swipe.tiles) {
-      swipe.tiles.classList.add('gliding');
-      swipe.tiles.scrollLeft = swipe.left - swipe.dx;
-      swipe.trail = [...swipe.trail.filter(p => e.timeStamp - p.at < 100), { x: e.clientX, at: e.timeStamp }];
-      return;
-    }
-    body.style.transform = `translateX(${swipe.dx}px)`;
-  });
-  function endSwipe(e) {
-    if (!swipe) return;
-    const { dx, on, tiles, trail } = swipe;
-    swipe = null;
-    if (tiles) {
-      if (!$('log-dots').children.length) return stopGlide();
-      // Speed over the last moment of the drag, then on to the stop it was heading for.
-      const recent = trail.filter(p => e.timeStamp - p.at < 100);
-      const speed = recent.length > 1 ? (recent[0].x - e.clientX) / fit / Math.max(16, e.timeStamp - recent[0].at) : 0;
-      const heading = tiles.scrollLeft + speed * 160;
-      const stop = tileStops().reduce((best, s) => Math.abs(s - heading) < Math.abs(best - heading) ? s : best);
-      return glideTo(stop, speed);
-    }
-    if (!on) return;
-    body.style.transform = '';
-    if (e.type === 'pointercancel' || Math.abs(dx) < 50) return slideFrom(dx);
-    const side = Math.sign(dx) * week.clientWidth;
-    pickDate(addDays(picked, dx < 0 ? 7 : -7));
-    slideFrom(-side);
+  // The card at the top: everything eaten on the chosen day, against the goal.
+  function showDayCard() {
+    const total = addUp(allFoods(logs[keyOf(foodDay)]?.meals));
+    const goal = calorieGoal();
+    const share = Math.min(100, total.calories / goal * 100);
+    const isToday = +foodDay === +today();
+    $('day-title').textContent = 'DAILY CALORIES' + (isToday ? '' : ' · ' + say(foodDay, { month: 'short', day: 'numeric' }).toUpperCase());
+    $('day-calories').dataset.to = total.calories;
+    $('day-goal').textContent = whole(goal);
+    $('day-bar').style.width = share + '%';
+    $('day-marker').style.left = Math.min(87, Math.max(8, share)) + '%';
+    $('day-macros').replaceChildren(...macros(total));
+    restart($('day-card'), 'play');
+    count($('day-calories'));
   }
-  week.addEventListener('pointerup', endSwipe);
-  week.addEventListener('pointercancel', endSwipe);
-  // Letting go of a swipe on top of a day or the calendar button is not a tap.
-  week.addEventListener('click', e => {
-    if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; }
-  }, true);
+
+  const macros = total => [['Protein', total.protein], ['Fat', total.fat], ['Carbs', total.carbs]]
+    .map(([name, grams]) => make('div', '', make('dt', '', name), make('dd', '', grams + 'g')));
+
+  function showMeal() {
+    for (const tab of $('meal-tabs').children) tab.setAttribute('aria-pressed', tab.dataset.meal === meal);
+    const foods = logs[keyOf(foodDay)]?.meals?.[meal] || [];
+    if (foods.length) {
+      $('meal').replaceChildren(
+        make('h3', '', 'Total Macros'),
+        make('dl', 'meal-macros', ...macros(addUp(foods))),
+        make('ul', 'foods', ...foods.map(([name, amount, calories, protein, carbs, fat]) => make('li', '',
+          make('div', '', make('p', 'food', name), make('p', 'amounts', `${protein}g P / ${carbs}g C / ${fat}g F`), make('p', 'amounts', amount)),
+          make('b', '', whole(calories) + ' kcal')))));
+    } else $('meal').replaceChildren(make('p', 'no-food', `No ${meal} logged`));
+    restart($('meal'), 'fresh');
+  }
+  $('meal-tabs').addEventListener('click', e => {
+    const tab = e.target.closest('button');
+    if (tab) { meal = tab.dataset.meal; showMeal(); }
+  });
+
+  // Changing the goal happens right on the card, in place of the button.
+  function closeGoal() {
+    $('goal-form').hidden = true;
+    $('goal-open').hidden = false;
+    $('goal-form').querySelector('.error').textContent = '';
+  }
+  $('goal-open').addEventListener('click', () => {
+    $('goal-open').hidden = true;
+    $('goal-form').hidden = false;
+    $('goal-input').value = calorieGoal();
+    $('goal-input').focus();
+    $('goal-input').select();
+  });
+  $('goal-cancel').addEventListener('click', () => { closeGoal(); $('goal-open').focus(); });
+  $('goal-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const goal = +$('goal-input').value.replace(/[,\s]/g, '');
+    if (!Number.isInteger(goal) || goal < 1000 || goal > 6000) {
+      return fail(e.currentTarget, 'Enter a number from 1,000 to 6,000.', $('goal-input'));
+    }
+    saveGoal(goal);
+    closeGoal();
+    showDayCard();
+    toast('Your goal is now ' + whole(goal) + ' calories a day.');
+  });
 
   /* ---------- Coaching and Training Notes ---------- */
   $('coaching-start').addEventListener('click', () => {
@@ -708,6 +824,7 @@
 
   $('note-cards').replaceChildren(...ARTICLES.map(noteCard));
   $('article-back').addEventListener('click', goBack);
+  $('notifications-back').addEventListener('click', goBack);
 
   // Fingers scroll the articles natively; this adds click-and-drag for a mouse.
   for (const row of document.querySelectorAll('.note-cards')) {
