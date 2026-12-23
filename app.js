@@ -348,6 +348,7 @@
       el.textContent = n.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
     };
     cancelAnimationFrame(el.frame);
+    if (el.dataset.to === '') return void (el.textContent = '0'); // nothing recorded
     if (calm.matches) return write(to);
     let start;
     const tick = now => {
@@ -427,9 +428,20 @@
   // "No logged activities", and each day only shows what was recorded: steps,
   // weight, bmi and calories are all optional. The big cards at the top read
   // today's entry from here too, so both places always show the same numbers.
-  // Steps, weight and BMI are sample entries until people can record their own.
-  // Food is never a sample: every day starts empty at midnight on the person's own
-  // clock, and its calories are the sum of the foods they add.
+  // A new day starts empty at midnight on the person's own clock, and a day's
+  // calories are the sum of its foods. The past days below are already recorded, for
+  // the mockup. They have fixed dates, so they never move onto a new day.
+  const PAST_DAYS = { // steps, weight, bmi
+    '2026-12-13': [8940, 70.1],
+    '2026-12-14': [11306, 70.1],
+    '2026-12-15': [7482, 70.0],
+    '2026-12-16': [12075, 69.8, 22.7],
+    '2026-12-17': [9618, 69.7],
+    '2026-12-18': [13254, 69.6],
+    '2026-12-19': [6891, 69.5],
+    '2026-12-21': [17213, 69.3, 22.5],
+    '2026-12-22': [12652, 68.5, 22.5],
+  };
   const logs = {};
   function addUp(foods) {
     const total = i => foods.reduce((sum, food) => sum + food[i], 0);
@@ -439,14 +451,9 @@
   const eaten = meals => ({ meals, calories: addUp(allFoods(meals)).calories });
   function loadLogs() {
     for (const key of Object.keys(logs)) delete logs[key];
-    [
-      [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8, 22.7], [9618, 69.7], [13254, 69.6], [6891, 69.5],
-      null, [17213, 69.3, 22.5],
-    ].forEach((entry, i) => {
-      const date = addDays(sundayOf(today()), i - 7);
-      if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2] };
-    });
-    logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5 };
+    for (const [key, [steps, weight, bmi]] of Object.entries(PAST_DAYS)) {
+      if (key < keyOf(today())) logs[key] = { steps, weight, bmi, ...(SAMPLE_MEALS[key] && eaten(SAMPLE_MEALS[key])) };
+    }
     for (const [key, changes] of Object.entries(savedChanges())) changes.forEach(what => applyChange(key, what));
   }
 
@@ -593,11 +600,11 @@
   // middle of the small 0 under the line, and big numbers stay inside the card.
   const markerPlace = share => `max(4px, ${Math.min(87, share)}%)`;
 
-  // The big cards: today's steps and calories, and the latest BMI and weight.
+  // The big cards: today's steps and calories, and today's BMI and weight or, until
+  // those are recorded, the last ones with their date.
   function fillCards() {
     const now = keyOf(today());
     const { steps = 0, calories = 0 } = logs[now] || {};
-    const latest = field => Object.keys(logs).filter(k => k <= now && logs[k][field] != null).sort().map(k => logs[k][field]);
     const note = (id, number, text) => {
       const bold = document.createElement('b');
       bold.textContent = whole(Math.abs(number));
@@ -617,14 +624,23 @@
     $('card-calories-marker').style.left = markerPlace(share);
     note('card-calories-note', left, left < 0 ? ' calories over for today' : ' calories left before the end of the day');
 
-    const bmi = latest('bmi').pop() || 0;
-    set('card-bmi', bmi);
-    const range = bmi ? BMI_RANGES.findIndex(([, below]) => bmi < below) : -1;
+    // The newest days with this record, up to today, as [{ key, value }, ...].
+    const newest = field => Object.keys(logs).filter(k => k <= now && logs[k][field] != null).sort().reverse()
+      .map(key => ({ key, value: logs[key][field] }));
+    const lastRecorded = key => 'Last recorded: ' + say(new Date(key + 'T12:00'), { month: 'short', day: 'numeric', year: 'numeric' });
+
+    const [bmi] = newest('bmi');
+    set('card-bmi', bmi ? bmi.value : '');
+    $('card-bmi-date').textContent = !bmi ? 'No BMI recorded yet' : bmi.key === now ? 'Recorded today' : lastRecorded(bmi.key);
+    const range = bmi ? BMI_RANGES.findIndex(([, below]) => bmi.value < below) : -1;
     [...$('card-bmi-ranges').children].forEach((row, i) => row.classList.toggle('current', i === range));
 
-    const [weight = 0, last] = latest('weight').reverse();
-    set('card-weight', weight, last || weight);
-    $('card-weight-last').textContent = last ? 'Last weight Recorded: ' + last.toFixed(1) + 'kg' : weight ? 'First weigh-in' : 'No weight recorded yet';
+    const [weight, before] = newest('weight');
+    const isToday = weight?.key === now;
+    set('card-weight', weight ? weight.value : '', (before || weight)?.value);
+    $('card-weight-caption').textContent = weight && !isToday ? 'Previous Weight' : 'Current Weight';
+    $('card-weight-last').textContent = !weight ? 'No weight recorded yet' : !isToday ? lastRecorded(weight.key)
+      : before ? 'Last weight Recorded: ' + before.value.toFixed(1) + 'kg' : 'First weigh-in';
   }
   fillCards();
 
@@ -1108,7 +1124,7 @@
     plus.addEventListener('click', () => {
       const when = +recordDay === +today() ? '' : ' on ' + say(recordDay, { month: 'short', day: 'numeric' });
       change(recordDay, { meal: foodMeal, food });
-      foodDay = recordDay; // the tracker opens on what was just added
+      picked = foodDay = recordDay; // the homepage and the tracker open on what was just added
       meal = foodMeal;
       $('food-added').textContent = '';
       $('food-added').textContent = `${name} added to ${foodMeal}${when}`;

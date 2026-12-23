@@ -198,6 +198,8 @@ dl .current { color: #fff; background: #ff713333; }
 .weight small { position: absolute; left: calc(100% + 6px); bottom: 5.8cqw; color: var(--orange); font: 18px/1.2 var(--body); }
 .last { margin-top: 12px; color: var(--soft); font-size: clamp(14px, 3.6cqw, 16px); line-height: 1.35; }
 
+.bmi .last { margin-top: 0; }
+
 .dots { position: absolute; left: 50%; bottom: 6px; display: flex; transform: translateX(-50%); }
 .dots button { display: grid; place-items: center; width: 24px; height: 44px; padding: 0; background: none; }
 .dots button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #d9d9d9; transition: background .3s, transform .4s var(--spring); }
