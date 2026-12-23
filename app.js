@@ -96,8 +96,59 @@
     pageScroller(scroller).scrollTop = place.top;
     const cards = scroller.querySelector('.note-cards');
     if (cards) cards.scrollLeft = place.left;
+
+    $('menu').hidden = !isPrivate;
+    hideToast();
+    const home = document.querySelector('[data-menu=home]');
+    if (wanted === 'home') home.setAttribute('aria-current', 'page'); else home.removeAttribute('aria-current');
+    if (wanted === 'home' && afterHome) setTimeout(afterHome);
+    afterHome = null;
   }
   addEventListener('hashchange', show);
+
+  /* ---------- Menu bar ---------- */
+  let afterHome = null; // what a menu button does once the homepage is showing
+  let toastTimer;
+  function hideToast() {
+    clearTimeout(toastTimer);
+    $('toast').textContent = '';
+  }
+  function toast(message) {
+    hideToast();
+    $('toast').textContent = message;
+    restart($('toast'), 'in');
+    toastTimer = setTimeout(hideToast, 3000);
+  }
+
+  // Scrolls the homepage to one of its sections, or to the top.
+  function scrollHome(section) {
+    const home = $('screen-home');
+    const page = pageScroller(home);
+    let top = 0;
+    if (section) {
+      const edge = framed.matches ? home.querySelector('header').getBoundingClientRect().bottom : 0;
+      top = page.scrollTop + (section.getBoundingClientRect().top - edge) / fit - 16;
+    }
+    page.scrollTo({ top, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
+
+  const menu = {
+    home() { scrollHome(); scrollToCard(0); },
+    calendar() { scrollHome($('week')); openCalendar(); },
+    calories() { scrollHome(); scrollToCard(1); },
+    training() { scrollHome(document.querySelector('#screen-home .notes')); },
+    weight() { scrollHome(); scrollToCard(3); },
+  };
+  $('menu').addEventListener('click', e => {
+    const name = e.target.closest('button')?.dataset.menu;
+    if (!name) return;
+    if (name === 'add') return toast('Adding records is coming soon.');
+    if (name === 'profile') return toast('Your profile is coming soon.');
+    hideToast();
+    if (location.hash === '#home') return menu[name]();
+    afterHome = menu[name];
+    go('home');
+  });
 
   /* ---------- Forms ---------- */
   function restart(el, name) {
@@ -742,7 +793,8 @@
   }
   months.addEventListener('scroll', markYear, { passive: true });
 
-  $('open-calendar').addEventListener('click', () => {
+  function openCalendar() {
+    if (calendar.open) return;
     buildCalendar();
     // Inside the phone frame the calendar has to stay under the status bar,
     // so it opens in place there and the homepage behind it is switched off.
@@ -755,7 +807,8 @@
     const start = inRange ? picked : today();
     scrollToMonth(start.getFullYear(), start.getMonth());
     markYear();
-  });
+  }
+  $('open-calendar').addEventListener('click', openCalendar);
   calendar.addEventListener('close', () => {
     $('screen-home').inert = false;
     $('open-calendar').focus({ preventScroll: true });
