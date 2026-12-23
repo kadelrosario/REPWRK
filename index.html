@@ -413,21 +413,16 @@
   <span class="spoken" role="status">Loading</span>
 </div>
 <p class="toast" id="toast" role="status"></p>
-<div class="scrim" id="scrim"></div>
 <nav class="menu" id="menu" aria-label="Main menu" hidden>
   <button type="button" data-menu="home" aria-label="Home"><i style="--i: 0"></i></button>
   <button type="button" data-menu="calendar" aria-label="Calendar"><i style="--i: 1"></i></button>
   <button type="button" data-menu="calories" aria-label="Calories"><i style="--i: 2"></i></button>
-  <button class="add" type="button" id="add" data-menu="add" aria-label="Add a record" aria-expanded="false" aria-controls="record"><svg width="21" height="21" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M16 3v26M3 16h26"/></svg></button>
-  <div class="record" id="record" role="group" aria-label="Add a record">
-    <button type="button" data-record="food calories">Record Food Calories</button>
-    <button type="button" data-record="weight">Record Weight</button>
-    <button type="button" data-record="BMI">Record BMI</button>
-  </div>
   <button type="button" data-menu="training" aria-label="Training Notes"><i style="--i: 3"></i></button>
   <button type="button" data-menu="weight" aria-label="Weight"><i style="--i: 4"></i></button>
   <button type="button" data-menu="profile" aria-label="Profile"><i style="--i: 5"></i></button>
 </nav>
+<!-- Only on the calories page: opens Add Food -->
+<button class="add" type="button" id="add" aria-label="Add food" hidden><svg width="21" height="21" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M16 3v26M3 16h26"/></svg></button>
 <!-- Asked before a record is deleted -->
 <div class="confirm" id="confirm">
   <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">

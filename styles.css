@@ -63,10 +63,10 @@ a { color: inherit; text-decoration: none; }
 
   .hardware { display: block; position: absolute; inset: 12px; z-index: 20; color: #101713; pointer-events: none; }
   .hardware > * { position: absolute; }
-  .device .scrim { position: absolute; inset: 12px; border-radius: 56px; }
   .device .loader { position: absolute; inset: 12px; border-radius: 56px; }
   .device .confirm { position: absolute; inset: 12px; border-radius: 56px; }
   .device .menu, .device .toast { position: absolute; width: 370px; }
+  .device .add { position: absolute; right: calc(50% - 185px); }
   .clock { left: 32px; top: 19px; width: 76px; text-align: center; font: 600 17px/22px -apple-system, "Segoe UI", var(--body); }
   .island { left: 50%; top: 12px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
   .signals { right: 32px; top: 23px; display: flex; align-items: center; gap: 6px; }
@@ -328,7 +328,7 @@ dl .current { color: #fff; background: #ff713333; }
 /* ---------- Menu bar ---------- */
 .menu {
   position: fixed; z-index: 10; left: 50%; bottom: var(--menu-gap); width: min(100% - 24px, 420px); height: 60px;
-  display: grid; grid-template-columns: repeat(3, 1fr) calc(100% / 7 + 20px) repeat(3, 1fr); /* equal gaps between icons and plus */
+  display: grid; grid-template-columns: repeat(6, 1fr);
   padding: 0 6px; border-radius: 22px; background: var(--paper); color: var(--card); transform: translateX(-50%);
   box-shadow: 0 0 0 1px #10171326, 0 6px 24px #000a; /* sets it apart from the off-white cards */
   -webkit-tap-highlight-color: transparent;
@@ -344,36 +344,15 @@ dl .current { color: #fff; background: #ff713333; }
   mask: var(--icons) calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
 }
 .menu [aria-current] { color: var(--button); }
-.menu .add { position: relative; width: 46px; height: 46px; place-self: center; border-radius: 50%; background: var(--button); color: #fff; }
-.menu .add::after { content: ""; position: absolute; inset: -7px; } /* easy to tap, though it looks smaller */
-
-/* The plus button's pop-up: it grows out of the button, which turns into a cross */
-.menu .add svg { transition: transform .4s var(--spring); }
-.menu .add[aria-expanded=true] svg { transform: rotate(135deg); }
-.record {
-  position: absolute; left: 50%; bottom: calc(100% + 13px); width: 236px; margin-left: -118px;
-  display: grid; gap: 12px; padding: 18px; border-radius: 22px; background: var(--paper);
-  box-shadow: 0 12px 32px #0009; transform-origin: 50% calc(100% + 13px);
-  visibility: hidden; opacity: 0; transform: scale(.2);
-  transition: transform .2s ease-in, opacity .2s ease-in, visibility 0s .2s;
+/* The add button of the calories page: above the right end of the menu bar */
+.add {
+  position: fixed; z-index: 9; right: max(12px, 50% - 210px); bottom: calc(var(--menu-gap) + 60px + 14px); width: 56px; height: 56px;
+  display: grid; place-items: center; padding: 0; border-radius: 50%; background: var(--button); color: #fff;
+  box-shadow: 0 0 0 1px #10171326, 0 6px 20px #0008; transition: transform .3s var(--out); animation: pop .4s .25s var(--spring) backwards;
 }
-.record::after {
-  content: ""; position: absolute; left: 50%; top: calc(100% - 1px); margin-left: -15px;
-  border: 15px solid transparent; border-top-color: var(--paper); border-bottom: 0;
-}
-.record.open { visibility: visible; opacity: 1; transform: none; transition: transform .45s var(--spring), opacity .15s; }
-.menu .record button {
-  height: 46px; border-radius: 10px; background: var(--button); color: #fff; font: 600 14px/1 var(--body);
-  opacity: 0; transform: translateY(16px); transition: transform .2s, opacity .2s;
-}
-/* The buttons follow one after another, starting with the one nearest the plus */
-.menu .record.open button { opacity: 1; transform: none; transition: transform .4s var(--delay, 0s) var(--spring), opacity .2s var(--delay, 0s); }
-.menu .record.open button:nth-child(3) { --delay: .08s; }
-.menu .record.open button:nth-child(2) { --delay: .14s; }
-.menu .record.open button:nth-child(1) { --delay: .2s; }
-.menu .record.open button:active { transform: scale(.95); transition: transform .1s; }
-.scrim { position: fixed; inset: 0; z-index: 9; background: #0008; opacity: 0; visibility: hidden; touch-action: none; transition: opacity .2s, visibility 0s .2s; }
-.scrim.open { opacity: 1; visibility: visible; transition: opacity .25s; }
+.add:active { transform: scale(.9); }
+.add[hidden], #calendar[open] ~ .add { display: none; }
+.toast:not(:empty) ~ .add { transform: translateY(-62px); } /* makes room for a message */
 
 /* The question before a record is deleted */
 .confirm {
@@ -415,7 +394,7 @@ dl .current { color: #fff; background: #ff713333; }
 .day-card .goal-buttons .primary { width: 100%; margin: 0; }
 .cancel { height: 42px; border-radius: 8px; background: none; box-shadow: inset 0 0 0 1px #ffffff59; font: 600 14px/1 var(--body); }
 .tracker-title { padding: 24px clamp(16px, 5.5cqw, 24px) 0; font: 400 clamp(25px, 7cqw, 31px)/1.4 var(--display); }
-.week.tracker { margin-top: 10px; margin-bottom: calc(60px + 28px + var(--menu-gap)); }
+.week.tracker { margin-top: 10px; margin-bottom: calc(60px + 84px + var(--menu-gap)); } /* clear of the add button */
 .meals { padding: 14px clamp(10px, 3.4cqw, 14px) 16px; background: #8b9690; }
 .meal-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(8px, 2.6cqw, 12px); }
 .meal-tabs button {
@@ -765,7 +744,7 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind stays where it i
 
 /* The page swipe to and from Add Food (see app.js). The menu bar stays in place. */
 .moving .menu { view-transition-name: menu; }
-.moving .record, .moving .record button, .moving .scrim { transition: none !important; }
+.moving .add { view-transition-name: add; animation: none; }
 .still .carousel, .still .week, .still .coaching, .still .day-card, .still .weigh-history, .still .progress, .still .article { animation: none; }
 .moving::view-transition-group(*) { animation-duration: .45s; }
 .moving::view-transition-old(root), .moving::view-transition-new(root),

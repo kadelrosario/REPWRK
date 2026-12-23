@@ -49,7 +49,7 @@
     const loader = $('loader');
     const wait = loader.hidden ? 300 : 0; // to cover a page; when the app opens it already does
     document.activeElement?.blur(); // puts the keyboard away
-    document.querySelector('.phone').inert = $('menu').inert = true;
+    document.querySelector('.phone').inert = $('menu').inert = $('add').inert = true;
     loader.style.setProperty('--wait', wait + 'ms');
     loader.classList.toggle('empty', !!quick);
     if (wait) {
@@ -65,7 +65,7 @@
     then(quick ? wait : wait + 1900, () => loader.classList.add('empty'))
       .then(() => then(quick ? 20 : 220, () => {
         open();
-        document.querySelector('.phone').inert = $('menu').inert = false;
+        document.querySelector('.phone').inert = $('menu').inert = $('add').inert = false;
       }))
       .then(() => then(60, () => loader.classList.add('away')))
       .then(() => then(500, () => {
@@ -165,8 +165,8 @@
     if (cards) cards.scrollLeft = place.left;
 
     $('menu').hidden = !isPrivate;
+    $('add').hidden = wanted !== 'calories';
     hideToast();
-    openRecord(false);
     markMenu(wanted);
     if (wanted === 'home' && afterHome) setTimeout(afterHome);
     afterHome = null;
@@ -234,35 +234,12 @@
     calendar() { scrollHome($('week')); openCalendar(); },
     training() { scrollHome(document.querySelector('#screen-home .notes')); },
   };
-  // The plus button's pop-up. It closes on a second tap, a tap outside, or Escape.
-  function openRecord(open) {
-    $('add').setAttribute('aria-expanded', open);
-    $('record').classList.toggle('open', open);
-    $('scrim').classList.toggle('open', open);
-  }
-  const recordOpen = () => $('record').classList.contains('open');
-  $('scrim').addEventListener('click', () => openRecord(false));
-  addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !recordOpen()) return;
-    e.preventDefault(); // so Escape closes only this, not the calendar under it
-    openRecord(false);
-    $('add').focus();
-  });
+  $('add').addEventListener('click', () => { hideToast(); go('record-food'); });
 
   $('menu').addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
-    const { menu: name, record } = button.dataset;
-    if (name === 'add') { hideToast(); return openRecord(!recordOpen()); }
-    openRecord(false);
-    if (record === 'food calories') { hideToast(); calendar.close(); return $('screen-food').hidden ? go('record-food') : openAddFood(); }
-    if (record === 'weight') { // straight to the field
-      hideToast();
-      calendar.close();
-      go('weight');
-      return setTimeout(() => $('weigh-input').focus({ preventScroll: true }), 60);
-    }
-    if (record) return toast(`Recording ${record} is coming soon.`);
+    const name = button.dataset.menu;
     if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
     if (name === 'calendar' && calendar.open && choosing.week) return showStart(true); // back to the chosen month
@@ -896,7 +873,7 @@
     $('confirm-text').textContent = text + ' will be permanently deleted. This can’t be undone.' + note;
     hideToast();
     $('confirm').classList.add('open');
-    document.querySelector('.phone').inert = $('menu').inert = true;
+    document.querySelector('.phone').inert = $('menu').inert = $('add').inert = true;
     $('confirm-cancel').focus();
   }
   function closeConfirm() {
@@ -904,7 +881,7 @@
     const { button } = asking;
     asking = null;
     $('confirm').classList.remove('open');
-    document.querySelector('.phone').inert = $('menu').inert = false;
+    document.querySelector('.phone').inert = $('menu').inert = $('add').inert = false;
     button.focus({ preventScroll: true });
   }
   $('confirm-cancel').addEventListener('click', closeConfirm);
