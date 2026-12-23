@@ -454,6 +454,37 @@ dl .current { color: #fff; background: #ff713333; }
 .dateline { color: #101713; font: 12px/1.5 var(--display); text-transform: uppercase; white-space: nowrap; }
 .note-card .dateline { margin-top: 5px; }
 
+/* ---------- Add Food ---------- */
+#screen-food { min-height: var(--screen); padding-bottom: calc(60px + 24px + var(--menu-gap)); background: var(--card); overflow-x: clip; }
+#screen-food header { position: sticky; top: 0; z-index: 5; }
+.add-food {
+  min-height: calc(var(--screen) - var(--safe-top) - 62px - 20px - 84px - var(--menu-gap));
+  margin: 20px clamp(14px, 4.6cqw, 20px) 0; padding: 24px clamp(14px, 4.6cqw, 20px); border-radius: 18px;
+  background: var(--paper); color: #101713; overflow: hidden; animation: slide-in .45s var(--out) both;
+}
+@keyframes slide-in { from { transform: translateX(100%); } }
+.food-modes { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; margin-bottom: 14px; }
+.food-modes h1, .food-modes button { font: 400 clamp(19px, 5.4cqw, 23px)/1.4 var(--display); white-space: nowrap; }
+.food-modes h1 { color: #3f8f58; box-shadow: 0 2px #3f8f58; }
+.food-modes button { height: 44px; padding: 0 4px; background: none; color: #101713; }
+.add-food .meal-tabs button { color: #d05f1c; box-shadow: inset 0 0 0 1px var(--button); }
+.add-food .meal-tabs [aria-pressed=true] { color: #fff; box-shadow: none; }
+.pick-meal { margin-top: 56px; color: #4f5a54; text-align: center; font-size: 16px; line-height: 1.5; }
+.choices { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.choices li {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 62px;
+  padding: 8px 4px 8px 16px; border: 1px solid #101713a6; border-radius: 10px; overflow: hidden;
+}
+.choices button { flex: none; display: grid; place-items: center; width: 52px; height: 46px; padding: 0; background: none; color: var(--button); transition: transform .15s; }
+.choices button:active { transform: scale(.8); }
+/* A green strip swipes across the food to show it was recorded */
+.added {
+  position: absolute; inset: 0; display: grid; place-items: center; background: #2f7747; color: #fff;
+  font-size: 15px; font-weight: 600; transform: translateX(-101%); pointer-events: none;
+}
+.sent .added { animation: swipe-by 1.3s var(--out) both; }
+@keyframes swipe-by { 0% { transform: translateX(-101%); } 30%, 70% { transform: none; } 100% { transform: translateX(101%); } }
+
 /* ---------- Article ---------- */
 #screen-article { min-height: var(--screen); }
 #screen-article header { position: sticky; top: 0; z-index: 5; }
@@ -528,4 +559,5 @@ dialog::backdrop { background: #000a; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .card { transform: none; opacity: 1; }
+  .sent .added { transform: none; }
 }

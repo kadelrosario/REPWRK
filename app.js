@@ -68,7 +68,7 @@
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
-    if (user && (!isPrivate || !(article || ['home', 'calories', 'notifications'].includes(wanted)))) {
+    if (user && (!isPrivate || !(article || ['home', 'calories', 'record-food', 'notifications'].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
 
@@ -88,6 +88,7 @@
     $('screen-notifications').hidden = wanted !== 'notifications';
     $('screen-article').hidden = !article;
     $('screen-calories').hidden = wanted !== 'calories';
+    $('screen-food').hidden = wanted !== 'record-food';
     if (article) fillArticle(article);
     $('login-form').hidden = wanted !== 'login';
     $('signup-form').hidden = !wanted.startsWith('signup');
@@ -99,6 +100,7 @@
     }
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
+    if (wanted === 'record-food') pickMeal(null);
 
     scroller = document.querySelector('.screen:not([hidden])');
     pageScroller(scroller).scrollTop = place.top;
@@ -169,6 +171,7 @@
     const { menu: name, record } = button.dataset;
     if (name === 'add') { hideToast(); return openRecord(!recordOpen()); }
     openRecord(false);
+    if (record === 'food calories') { hideToast(); return go('record-food'); }
     if (record) return toast(`Recording ${record} is coming soon.`);
     if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
@@ -199,7 +202,7 @@
   function enter(form, name, goal) {
     form.reset();
     form.querySelector('.error').textContent = '';
-    if (goal) saveDeleted(name, {}); // a new account starts with nothing deleted
+    if (goal) saveChanges(name, {}); // a new account starts without anyone's changes
     setUser(name);
     if (goal) startGoal(goal);
     go('home');
@@ -422,20 +425,33 @@
       if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2], ...eaten(entry[3]) };
     });
     logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5, ...eaten(SAMPLE_MEALS.today) };
-    for (const [key, names] of Object.entries(savedDeleted())) names.forEach(name => dropRecord(key, name));
+    for (const [key, changes] of Object.entries(savedChanges())) changes.forEach(what => applyChange(key, what));
   }
 
-  // Deleted records are remembered on the person's device, as
-  // { 'YYYY-MM-DD': ['weight', ['lunch', 'Hummus']] } with single foods as
-  // [meal, name], so they stay deleted after a refresh.
-  const deletedInMemory = {}; // for browsers that block storage
-  function savedDeleted() {
-    try { return JSON.parse(localStorage.getItem('repwrk-deleted-' + user)) || deletedInMemory[user] || {}; } catch {}
-    return deletedInMemory[user] || {};
+  // What people add and delete is remembered on their device, day by day and in
+  // the order it happened, so it is all still there after a refresh:
+  // { 'YYYY-MM-DD': ['weight', ['lunch', 'Hummus'], { meal: 'lunch', food: [...] }] }
+  // is a deleted record, a deleted food and an added food.
+  const changesInMemory = {}; // for browsers that block storage
+  function savedChanges() {
+    try { return JSON.parse(localStorage.getItem('repwrk-deleted-' + user)) || changesInMemory[user] || {}; } catch {}
+    return changesInMemory[user] || {};
   }
-  function saveDeleted(name, deleted) {
-    deletedInMemory[name] = deleted;
-    try { localStorage.setItem('repwrk-deleted-' + name, JSON.stringify(deleted)); } catch {}
+  function saveChanges(name, changes) {
+    changesInMemory[name] = changes;
+    try { localStorage.setItem('repwrk-deleted-' + name, JSON.stringify(changes)); } catch {}
+  }
+  function applyChange(key, change) {
+    if (Array.isArray(change)) dropFood(key, ...change);
+    else if (change.food) addFood(key, change.meal, change.food);
+    else dropRecord(key, change);
+  }
+  function change(date, what) {
+    const key = keyOf(date);
+    const changes = savedChanges();
+    saveChanges(user, { ...changes, [key]: [...(changes[key] || []), what] });
+    applyChange(key, what);
+    fillCards();
   }
 
   // Takes one record off a day. Calories go together with that day's meals, and
@@ -443,15 +459,18 @@
   function dropRecord(key, name) {
     const log = logs[key];
     if (!log) return;
-    if (Array.isArray(name)) return dropFood(key, ...name);
     delete log[name];
     if (name === 'calories') delete log.meals;
     if (RECORDS.every(record => log[record] == null)) delete logs[key];
   }
+  function addFood(key, meal, food) {
+    const log = logs[key] ??= {};
+    Object.assign(log, eaten({ ...log.meals, [meal]: [...(log.meals?.[meal] || []), food] }));
+  }
   // Takes one food out of a meal. Without its last food, the day has no calories.
   function dropFood(key, meal, name) {
     const log = logs[key];
-    const foods = log.meals?.[meal] || [];
+    const foods = log?.meals?.[meal] || [];
     const at = foods.findIndex(food => food[0] === name);
     if (at < 0) return;
     const meals = { ...log.meals, [meal]: foods.filter((_, i) => i !== at) }; // a copy: the samples are shared
@@ -747,15 +766,6 @@
     remove();
   });
 
-  // Deletes for good: `what` is a record's name, or [meal, name] for one food.
-  function forget(date, what) {
-    const key = keyOf(date);
-    const deleted = savedDeleted();
-    saveDeleted(user, { ...deleted, [key]: [...(deleted[key] || []), what] });
-    dropRecord(key, what);
-    fillCards();
-  }
-
   for (const name of RECORDS) {
     const title = name === 'bmi' ? 'BMI' : name;
     const button = trashButton(title);
@@ -766,7 +776,7 @@
       const text = `Your ${what} from ${dayOf(date)}` + (name === 'calories' ? ', and all the meals logged that day,' : '');
       askDelete(title, text, button, () => {
         const place = [...$('log-tiles').children].filter(tile => !tile.hidden).indexOf($('tile-' + name));
-        forget(date, name);
+        change(date, name);
         cards[active]?.querySelectorAll('[data-to]').forEach(count);
         showLog(picked);
         // Stay about where the deleted tile was.
@@ -943,7 +953,7 @@
     button.addEventListener('click', () => {
       const date = foodDay, from = meal;
       askDelete(name, `${whole(calories)} calories from ${from} on ${dayOf(date)}`, button, () => {
-        forget(date, [from, name]);
+        change(date, [from, name]);
         showDayCard();
         showMeal();
         $('meal-tabs').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
@@ -1000,6 +1010,56 @@
     const tab = e.target.closest('button');
     if (tab) { meal = tab.dataset.meal; showMeal(); }
   });
+
+  /* ---------- Add Food ---------- */
+  // First the meal, then the foods to choose from. Each plus records one portion
+  // for today, straight into the Calorie Tracker.
+  const MEALS = ['breakfast', 'lunch', 'dinner'];
+  let foodMeal = null;
+
+  function pickMeal(name) {
+    const from = MEALS.indexOf(foodMeal), to = MEALS.indexOf(name);
+    foodMeal = name;
+    for (const tab of $('food-meals').children) tab.setAttribute('aria-pressed', tab.dataset.meal === name);
+    $('pick-meal').hidden = !!name;
+    $('choices').hidden = !name;
+    $('food-added').textContent = '';
+    if (!name || from === to) return;
+    $('choices').replaceChildren(...FOOD_CHOICES[name].map(choiceRow));
+    // The foods swipe in from the side of the meal that was tapped.
+    if (calm.matches || !$('choices').animate) return;
+    [...$('choices').children].forEach((row, i) => row.animate(
+      [{ transform: `translateX(${to > from ? 110 : -110}%)` }, { transform: 'none' }],
+      { duration: 420, delay: Math.min(i, 6) * 35, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
+  }
+
+  function choiceRow(food) {
+    const [name, amount, calories] = food;
+    const plus = $('plus').content.firstElementChild.cloneNode(true);
+    plus.setAttribute('aria-label', `Add ${name} to ${foodMeal}`);
+    const done = make('span', 'added', `Added to ${foodMeal}`);
+    done.setAttribute('aria-hidden', 'true');
+    const row = make('li', '',
+      make('div', '', make('p', 'food', name), make('p', 'amounts', `${whole(calories)} cal per ${amount}`)), plus, done);
+    let timer;
+    plus.addEventListener('click', () => {
+      change(today(), { meal: foodMeal, food });
+      foodDay = today(); // the tracker opens on what was just added
+      meal = foodMeal;
+      $('food-added').textContent = '';
+      $('food-added').textContent = `${name} added to ${foodMeal}`;
+      restart(row, 'sent');
+      clearTimeout(timer);
+      timer = setTimeout(() => row.classList.remove('sent'), 1400);
+    });
+    return row;
+  }
+  $('food-meals').addEventListener('click', e => {
+    const tab = e.target.closest('button');
+    if (tab) pickMeal(tab.dataset.meal);
+  });
+  $('create-food').addEventListener('click', () => toast('Creating your own food is coming soon.'));
+  $('food-back').addEventListener('click', goBack);
 
   // Changing the goal happens right on the card, in place of the button.
   function closeGoal() {
