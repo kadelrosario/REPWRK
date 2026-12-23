@@ -100,7 +100,7 @@
     }
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
-    if (wanted === 'record-food') pickMeal(null);
+    if (wanted === 'record-food') { pickRecordDay(today()); pickMeal(null); }
 
     scroller = document.querySelector('.screen:not([hidden])');
     pageScroller(scroller).scrollTop = place.top;
@@ -501,6 +501,7 @@
   loadLogs();
 
   let picked = today();
+  let recordDay = today(); // the date food is being added to, on the Add Food page
   let openedOn = today();
 
   function weekTitle(first) {
@@ -586,6 +587,9 @@
 
   const BMI_RANGES = [['Underweight', 18.5], ['Normal weight', 25], ['Overweight', 30], ['Obesity', Infinity]];
   const whole = n => n.toLocaleString('en-US');
+  // Where the calorie number sits over its line. An empty day lines up with the
+  // middle of the small 0 under the line, and big numbers stay inside the card.
+  const markerPlace = share => `max(4px, ${Math.min(87, share)}%)`;
 
   // The big cards: today's steps and calories, and the latest BMI and weight.
   function fillCards() {
@@ -608,7 +612,7 @@
     $('card-calories-goal').textContent = whole(goal);
     set('card-calories', calories);
     $('card-calories-bar').style.width = share + '%';
-    $('card-calories-marker').style.left = Math.min(87, Math.max(8, share)) + '%';
+    $('card-calories-marker').style.left = markerPlace(share);
     note('card-calories-note', left, left < 0 ? ' calories over for today' : ' calories left before the end of the day');
 
     const bmi = latest('bmi').pop() || 0;
@@ -853,6 +857,7 @@
     if (document.hidden || +now === +openedOn) return;
     const wasToday = +picked === +openedOn;
     const foodWasToday = +foodDay === +openedOn;
+    if (+recordDay === +openedOn) pickRecordDay(now);
     openedOn = now;
     fillCards();
     if (location.hash === '#home') openCards();
@@ -942,7 +947,7 @@
     $('day-calories').dataset.to = total.calories;
     $('day-goal').textContent = whole(goal);
     $('day-bar').style.width = share + '%';
-    $('day-marker').style.left = Math.min(87, Math.max(8, share)) + '%';
+    $('day-marker').style.left = markerPlace(share);
     $('day-macros').replaceChildren(...macros(total));
     restart($('day-card'), 'play');
     count($('day-calories'));
@@ -1032,10 +1037,22 @@
   });
 
   /* ---------- Add Food ---------- */
-  // First the meal, then the foods to choose from. Each plus records one portion
-  // for today, straight into the Calorie Tracker.
+  // First the meal, then the foods to choose from. Each plus records one portion on
+  // the date at the top, which starts on today, straight into the Calorie Tracker.
   const MEALS = ['breakfast', 'lunch', 'dinner'];
   let foodMeal = null;
+
+  function pickRecordDay(date) {
+    recordDay = date;
+    const near = { '-1': 'Yesterday', 0: 'Today', 1: 'Tomorrow' }[Math.round((date - today()) / 864e5)];
+    const year = date.getFullYear() === today().getFullYear() ? {} : { year: 'numeric' };
+    $('food-date-text').textContent = (near || say(date, { weekday: 'short' })) + ', ' + say(date, { month: 'short', day: 'numeric', ...year });
+    $('food-added').textContent = '';
+  }
+  weekArrows($('food-date'), $('food-date-open'), n => pickRecordDay(addDays(recordDay, n)));
+  $('food-date-open').addEventListener('click', () => openCalendar({
+    date: recordDay, pick: pickRecordDay, back: $('food-date-open'), marked: log => log.meals,
+  }));
 
   function pickMeal(name) {
     const from = MEALS.indexOf(foodMeal), to = MEALS.indexOf(name);
@@ -1063,11 +1080,13 @@
       make('div', '', make('p', 'food', name), make('p', 'amounts', `${whole(calories)} cal per ${amount}`)), plus, done);
     let timer;
     plus.addEventListener('click', () => {
-      change(today(), { meal: foodMeal, food });
-      foodDay = today(); // the tracker opens on what was just added
+      const when = +recordDay === +today() ? '' : ' on ' + say(recordDay, { month: 'short', day: 'numeric' });
+      change(recordDay, { meal: foodMeal, food });
+      foodDay = recordDay; // the tracker opens on what was just added
       meal = foodMeal;
       $('food-added').textContent = '';
-      $('food-added').textContent = `${name} added to ${foodMeal}`;
+      $('food-added').textContent = `${name} added to ${foodMeal}${when}`;
+      done.textContent = `Added to ${foodMeal}${when}`;
       restart(row, 'sent');
       clearTimeout(timer);
       timer = setTimeout(() => row.classList.remove('sent'), 1400);
@@ -1202,6 +1221,12 @@
   const calendar = $('calendar');
   const months = $('months');
 
+  // Who the calendar is choosing for: the date it opens on, what to do with the new
+  // date, the button to return to, and which days get a dot.
+  const forWeek = () => ({ date: picked, pick: pickDate, back: $('menu').querySelector('[data-menu=calendar]'), marked: log => log });
+  let choosing = forWeek();
+  let behind = null;
+
   function buildCalendar() {
     const now = today();
     const years = [-1, 0, 1].map(n => now.getFullYear() + n);
@@ -1230,9 +1255,9 @@
       button.type = 'button';
       number.textContent = date.getDate();
       button.setAttribute('aria-label', fullDate(date));
-      button.setAttribute('aria-pressed', +date === +picked);
+      button.setAttribute('aria-pressed', +date === +choosing.date);
       if (+date === +now) button.setAttribute('aria-current', 'date');
-      if (logs[keyOf(date)]) button.className = 'logged';
+      if (logs[keyOf(date)] && choosing.marked(logs[keyOf(date)])) button.className = 'logged';
       if (date.getDate() === 1) button.style.gridColumnStart = date.getDay() + 1;
       button.addEventListener('click', () => choose(date));
       button.append(number);
@@ -1243,7 +1268,7 @@
   }
 
   function choose(date) {
-    pickDate(date);
+    choosing.pick(date);
     calendar.close();
   }
 
@@ -1260,24 +1285,27 @@
   }
   months.addEventListener('scroll', markYear, { passive: true });
 
-  function openCalendar() {
+  function openCalendar(target = forWeek()) {
     if (calendar.open) return;
+    choosing = target;
     buildCalendar();
     // Inside the phone frame the calendar has to stay under the status bar,
-    // so it opens in place there and the homepage behind it is switched off.
+    // so it opens in place there and the page behind it is switched off.
     if (framed.matches) {
       calendar.show();
-      $('screen-home').inert = true;
+      behind = document.querySelector('.screen:not([hidden])');
+      behind.inert = true;
     } else calendar.showModal();
     // A week can reach just past the three years, so fall back to this month.
-    const inRange = Math.abs(picked.getFullYear() - today().getFullYear()) <= 1;
-    const start = inRange ? picked : today();
+    const inRange = Math.abs(choosing.date.getFullYear() - today().getFullYear()) <= 1;
+    const start = inRange ? choosing.date : today();
     scrollToMonth(start.getFullYear(), start.getMonth());
     markYear();
   }
   calendar.addEventListener('close', () => {
-    $('screen-home').inert = false;
-    $('menu').querySelector('[data-menu=calendar]').focus({ preventScroll: true });
+    if (behind) behind.inert = false;
+    behind = null;
+    choosing.back.focus({ preventScroll: true });
   });
   calendar.addEventListener('keydown', e => { if (e.key === 'Escape') calendar.close(); });
   framed.addEventListener('change', () => calendar.close());

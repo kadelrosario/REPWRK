@@ -466,6 +466,9 @@ dl .current { color: #fff; background: #ff713333; }
 .food-modes h1, .food-modes button { font: 400 clamp(19px, 5.4cqw, 23px)/1.4 var(--display); white-space: nowrap; }
 .food-modes h1 { color: #3f8f58; box-shadow: 0 2px #3f8f58; }
 .food-modes button { height: 44px; padding: 0 4px; background: none; color: #101713; }
+.food-date { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; border-radius: 10px; background: #1018130f; }
+#food-date-open { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1; height: 44px; padding: 0; background: none; color: #101713; font: 600 15px/1 var(--body); white-space: nowrap; }
+#food-date-open svg { color: var(--button); }
 .add-food .meal-tabs button { color: #d05f1c; box-shadow: inset 0 0 0 1px var(--button); }
 .add-food .meal-tabs [aria-pressed=true] { color: #fff; box-shadow: none; }
 .pick-meal { margin-top: 56px; color: #4f5a54; text-align: center; font-size: 16px; line-height: 1.5; }
