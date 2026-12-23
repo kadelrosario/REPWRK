@@ -465,7 +465,11 @@ dl .current { color: #fff; background: #ff713333; }
 .article h1 { color: var(--card); font: 400 clamp(21px, 6cqw, 26px)/1.35 var(--display); text-align: center; white-space: normal; text-wrap: balance; }
 .article-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin: 10px 0 20px; }
 .article-meta .dateline { color: #4f5a54; }
-#article-text p { font-size: clamp(16px, 4cqw, 17px); line-height: 1.5; text-wrap: pretty; }
+/* Even edges on both sides; long words may split at the places listed in articles.js */
+#article-text p {
+  font-size: clamp(16px, 4cqw, 17px); line-height: 1.5; text-align: justify;
+  -webkit-hyphens: manual; hyphens: manual;
+}
 #article-text p + p { margin-top: 14px; }
 
 /* ---------- Calendar ---------- */

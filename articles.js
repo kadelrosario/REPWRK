@@ -68,3 +68,19 @@ const ARTICLES = [
     ],
   },
 ];
+
+// Where long words may split at the end of a line, so the evenly aligned text has
+// no wide gaps. Words that are missing here simply stay whole.
+const SPLITS = `
+activ-i-ties activ-ity adapt-ing after-wards arti-cles auto-matic avail-able aver-age bal-ance
+break-fast build-ing car-bo-hy-drate car-bo-hy-drates con-di-tion con-di-tions con-sis-tency
+cush-ions dan-ger-ous dis-ease drink-ing drop-ping espe-cially every-day every-thing exer-cise
+find-ing fit-ness fit-ting gen-eral get-ting guide-line guide-lines heav-ier heav-ily hor-mones
+hydra-tion impor-tance includ-ing kilo-gram len-tils lift-ing mate-rial mat-ters med-i-cal min-utes
+mobil-ity mod-er-ate mus-cles noth-ing nutri-ents nutri-tion ordi-nary over-load per-cent per-fect
+per-fec-tion per-for-mance pow-ders pro-cess pro-fes-sional prog-ress pro-gres-sive pro-tein
+ques-tions rais-ing rea-sons recov-ery reg-u-larly replace-ment rou-tine run-ning ses-sion ses-sions
+show-ing small-est some-one some-thing sore-ness spread-ing stack-ing stam-ina start-ing
+strength-en-ing stretch-ing sud-denly sug-gest sup-port sup-ports tech-nique train-ing usu-ally
+veg-eta-bles ver-sion vita-mins walk-ing watch-ing which-ever with-out work-out work-outs your-self
+`.trim().split(/\s+/);

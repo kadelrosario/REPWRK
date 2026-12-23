@@ -1055,10 +1055,19 @@
     return card;
   }
 
+  // Adds invisible hyphens, which only show where a line ends inside a word.
+  const splits = new Map(SPLITS.map(word => [word.replaceAll('-', ''), word]));
+  const splittable = text => text.replace(/[a-z]{6,}/gi, word => {
+    const parts = splits.get(word.toLowerCase())?.split('-');
+    if (!parts) return word;
+    let at = 0;
+    return parts.map(part => word.slice(at, at += part.length)).join('\u00AD');
+  });
+
   function fillArticle(article) {
     $('article-title').textContent = article.title;
     $('article-meta').replaceChildren(tagList(article), dateline(article));
-    $('article-text').replaceChildren(...article.text.map(words => make('p', '', words)));
+    $('article-text').replaceChildren(...article.text.map(words => make('p', '', splittable(words))));
     // The other articles, with the ones on the same topic first.
     const alike = other => other.tags.some(tag => article.tags.includes(tag));
     const others = ARTICLES.filter(other => other !== article);
