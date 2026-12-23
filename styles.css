@@ -57,7 +57,7 @@ a { color: inherit; text-decoration: none; }
   .phone { height: 874px; margin: 0; border-radius: 56px; }
   .screen { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: var(--safe-bottom); }
   .screen::-webkit-scrollbar { display: none; }
-  #screen-home, #screen-calories, #screen-weight, #screen-bmi, #screen-notes, #screen-article { padding-bottom: 0; } /* the space under their last block already clears the menu */
+  #screen-home, #screen-calories, #screen-weight, #screen-bmi, #screen-notes, #screen-article, #screen-notifications { padding-bottom: 0; } /* the space under their last block already clears the menu */
   .phone header { position: sticky; top: 0; z-index: 5; }
   .phone .auth { padding-top: calc(var(--safe-top) + 32px); }
 
@@ -190,8 +190,10 @@ header {
   background: var(--paper); color: #101713;
 }
 .logo { position: absolute; left: 50%; bottom: calc(31px - 5.67cqw); width: 34cqw; transform: translateX(-50%); }
-.icon { display: grid; place-items: center; width: 48px; height: 48px; }
+.icon { position: relative; display: grid; place-items: center; width: 48px; height: 48px; }
 .bell { width: 24px; height: 21px; object-fit: contain; transform-origin: 50% 0; animation: ring 1s 1s both; }
+/* New notifications that were not opened yet */
+.news::after { content: ""; position: absolute; left: 28px; top: 10px; width: 11px; height: 11px; border: 2px solid var(--paper); box-sizing: content-box; margin: -2px; border-radius: 50%; background: #e5261f; animation: pop .4s .6s var(--spring) both; }
 .logout { height: 48px; padding: 0 10px; background: none; font: 14px/1 var(--display); }
 .empty { padding: 80px 20px; text-align: center; color: var(--soft); font-size: 18px; }
 
@@ -337,7 +339,7 @@ dl .current { color: #fff; background: #ff713333; }
 .menu button:active { transform: scale(.88); }
 /* The icons are one picture used as a stencil, so they can take any colour. It is
    written into this file, so the icons are always there as soon as the menu is */
-.menu i {
+.menu i, .notice-icon i {
   --icons: url("data:image/png;base64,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");
   width: 23px; height: 23px; background: currentColor; transition: background .25s;
   -webkit-mask: var(--icons) calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
@@ -487,6 +489,27 @@ dl .current { color: #fff; background: #ff713333; }
 .tag.recovery { background: #93cbfb; color: #101713; }
 .dateline { color: #101713; font: 12px/1.5 var(--display); text-transform: uppercase; white-space: nowrap; }
 .note-card .dateline { margin-top: 5px; }
+
+/* ---------- Notifications ---------- */
+.notices-head { display: flex; align-items: end; justify-content: space-between; padding-right: clamp(16px, 5.5cqw, 24px); }
+.notices-head .see-more { margin-bottom: 13px; padding: 0; background: none; font-size: 14px; }
+#notices { padding: 0 clamp(16px, 5.5cqw, 24px) calc(60px + 28px + var(--menu-gap)); }
+#notices h2 { margin: 14px 0 8px; color: var(--soft); font: 400 15px/1.4 var(--body); }
+#notices ul { display: grid; gap: 10px; padding: 0; list-style: none; }
+.notice {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px; border-radius: 18px; background: var(--card); color: #fff;
+  text-align: left; transition: transform .15s;
+}
+.notice:active { transform: scale(.98); }
+.notice-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #ffffff1a; color: #fff; }
+.notice-words { flex: 1; display: grid; gap: 3px; font-size: 14px; line-height: 1.4; color: var(--soft); }
+.notice b { color: #fff; font-size: 15px; font-weight: 600; }
+.notice small { margin-top: 2px; font-size: 12px; }
+.notice.new { background: var(--paper); }
+.notice.new .notice-icon { background: var(--button); }
+.notice.new .notice-words { color: #4f5a54; }
+.notice.new b { color: #101713; }
+.notice-dot { flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 50%; background: #e5261f; }
 
 /* ---------- Weight ---------- */
 .measure { padding-top: 36px; padding-bottom: 20px; }

@@ -167,6 +167,8 @@
     scroller.querySelectorAll('.note-cards').forEach((row, i) => { row.scrollLeft = place.left[i] || 0; });
     depth = depthOf(wanted);
 
+    if (wanted === 'notifications') showNotices();
+    markBell();
     $('menu').hidden = !isPrivate;
     $('add').hidden = wanted !== 'calories';
     hideToast();
@@ -184,10 +186,10 @@
     }
   }
 
-  // Going deeper, to Add Food, all Training Notes or an article, swipes the whole page
+  // Going deeper, to Add Food, Notifications, all Training Notes or an article, swipes the whole page
   // away to the left, and leaving it swipes back. The browser takes a picture of both pages for this;
   // browsers that cannot do that just change the page.
-  const depthOf = page => page.startsWith('notes/') ? 2 : page === 'training-notes' || FOOD_PAGES.includes(page) ? 1 : 0;
+  const depthOf = page => page.startsWith('notes/') ? 2 : ['training-notes', 'notifications'].includes(page) || FOOD_PAGES.includes(page) ? 1 : 0;
   let depth = 0; // of the page on screen
   let swipedBack = false; // an iPhone's own edge swipe has already moved the page
   addEventListener('popstate', e => { swipedBack = !!e.hasUAVisualTransition; });
@@ -278,7 +280,7 @@
 
   function enter(form, name, goal) {
     form.querySelector('.error').textContent = '';
-    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); saveUnit(name, 'kg'); saveHeight(name, { unit: 'cm' }); } // a new account starts without anyone's records
+    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); saveUnit(name, 'kg'); saveHeight(name, { unit: 'cm' }); saveOpened(name, []); } // a new account starts without anyone's records
     setUser(name);
     if (goal) startGoal(goal);
     load(() => { form.reset(); go('home'); });
@@ -1943,6 +1945,77 @@
     toast('Your goal is now ' + whole(goal) + ' calories a day, starting today.');
   });
 
+  /* ---------- Notifications ---------- */
+  // Which ones were opened is remembered on the person's device. The bell has a red dot
+  // until every one is.
+  const openedInMemory = {}; // for browsers that block storage
+  function openedNotices() {
+    try { return JSON.parse(localStorage.getItem('repwrk-notices-' + user)) || openedInMemory[user] || []; } catch {}
+    return openedInMemory[user] || [];
+  }
+  function saveOpened(name, ids) {
+    openedInMemory[name] = ids;
+    try { localStorage.setItem('repwrk-notices-' + name, JSON.stringify(ids)); } catch {}
+  }
+  const arrived = () => NOTIFICATIONS.filter(notice => new Date(notice.at) <= new Date());
+  function unopened() {
+    const opened = openedNotices();
+    return arrived().filter(notice => !notice.seen && !opened.includes(notice.id));
+  }
+  function markBell() {
+    const count = unopened().length;
+    for (const bell of document.querySelectorAll('[href="#notifications"]')) {
+      bell.classList.toggle('news', count > 0);
+      bell.setAttribute('aria-label', 'Notifications' + (count ? `, ${count} new` : ''));
+    }
+  }
+  function whenText(at) {
+    const minutes = Math.floor((new Date() - at) / 6e4), key = keyOf(at);
+    const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (key === keyOf(today())) return minutes < 1 ? 'Just now' : minutes < 60 ? minutes + ' min ago' : Math.floor(minutes / 60) + 'h ago';
+    return (key === keyOf(addDays(today(), -1)) ? 'Yesterday' : say(at, { month: 'short', day: 'numeric' })) + ', ' + time;
+  }
+  // Food, weight and BMI have the same icons as in the menu bar.
+  const NOTICE_ICONS = { food: 2, bmi: 3, weight: 4 };
+  function noticeIcon(name) {
+    const circle = make('span', 'notice-icon');
+    if (name in NOTICE_ICONS) {
+      const icon = make('i');
+      icon.style.setProperty('--i', NOTICE_ICONS[name]);
+      circle.append(icon);
+    } else circle.append((name === 'steps' ? $('tile-steps').querySelector('svg') : $('icon-' + name).content.firstElementChild).cloneNode(true));
+    return circle;
+  }
+  function showNotices() {
+    const fresh = unopened(), all = arrived();
+    const row = notice => {
+      const isNew = fresh.includes(notice);
+      const words = make('span', 'notice-words', make('b', '', notice.title), make('span', '', notice.text), make('small', '', whenText(new Date(notice.at))));
+      const button = make('button', 'notice' + (isNew ? ' new' : ''), noticeIcon(notice.icon), words);
+      button.type = 'button';
+      if (isNew) button.append(make('span', 'notice-dot', make('span', 'spoken', 'New')));
+      button.addEventListener('click', () => {
+        saveOpened(user, [...new Set([...openedNotices(), notice.id])]);
+        if (notice.page !== 'coaching') return go(notice.page);
+        afterHome = () => scrollHome(document.querySelector('.coaching'));
+        go('home');
+      });
+      return make('li', '', button);
+    };
+    const isToday = notice => keyOf(new Date(notice.at)) === keyOf(today());
+    const groups = [['Today', all.filter(isToday)], ['Earlier', all.filter(notice => !isToday(notice))]].filter(([, notices]) => notices.length);
+    $('notices').replaceChildren(...(all.length ? groups.map(([title, notices]) =>
+      make('section', '', make('h2', '', title), make('ul', '', ...notices.map(row)))) : [make('p', 'empty', 'No notifications yet')]));
+    $('read-all').hidden = !fresh.length;
+  }
+  $('read-all').addEventListener('click', () => {
+    saveOpened(user, [...new Set([...openedNotices(), ...unopened().map(notice => notice.id)])]);
+    showNotices();
+    markBell();
+    toast('All notifications are marked as read.');
+  });
+  $('notifications-back').addEventListener('click', goBack);
+
   /* ---------- Coaching and Training Notes ---------- */
   $('coaching-start').addEventListener('click', () => {
     $('coaching-note').textContent = 'Coaching sign-up is coming soon.';
@@ -2006,7 +2079,6 @@
   }));
   $('notes-back').addEventListener('click', goBack);
   $('article-back').addEventListener('click', goBack);
-  $('notifications-back').addEventListener('click', goBack);
 
   // Fingers scroll the articles natively; this adds click-and-drag for a mouse.
   for (const row of document.querySelectorAll('.note-cards')) {
