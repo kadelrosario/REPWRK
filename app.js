@@ -112,7 +112,7 @@
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
-    if (user && (!isPrivate || !(article || ['home', 'calories', 'weight', 'notifications', ...FOOD_PAGES].includes(wanted)))) {
+    if (user && (!isPrivate || !(article || ['home', 'calories', 'weight', 'bmi', 'notifications', ...FOOD_PAGES].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
 
@@ -139,6 +139,7 @@
     $('screen-article').hidden = !article;
     $('screen-calories').hidden = wanted !== 'calories';
     $('screen-weight').hidden = wanted !== 'weight';
+    $('screen-bmi').hidden = wanted !== 'bmi';
     const wasFood = !$('screen-food').hidden;
     $('screen-food').hidden = !FOOD_PAGES.includes(wanted);
     if (article) fillArticle(article);
@@ -153,6 +154,7 @@
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
     if (wanted === 'weight') { $('weigh-form').reset(); $('weigh-form').querySelector('.error').textContent = ''; showWeight(true); }
+    if (wanted === 'bmi') { fillBmiForm(); showBmi(true); }
     if (!wanted.startsWith('create-food')) stopEditing(); // left without saving
     if (FOOD_PAGES.includes(wanted)) {
       if (!wasFood) { pickRecordDay(today()); $('food-query').value = ''; pickMeal(null); }
@@ -232,7 +234,6 @@
   const menu = {
     home() { scrollHome(); scrollToCard(0); },
     calendar() { scrollHome($('week')); openCalendar(); },
-    training() { scrollHome(document.querySelector('#screen-home .notes')); },
   };
   $('add').addEventListener('click', () => { hideToast(); go('record-food'); });
 
@@ -250,9 +251,9 @@
       pickFoodDay(foodDay);
       return pageScroller($('screen-calories')).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
     }
-    if (name === 'weight') {
-      if (location.hash !== '#weight') return go('weight');
-      return pageScroller($('screen-weight')).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+    if (name === 'weight' || name === 'bmi') {
+      if (location.hash !== '#' + name) return go(name);
+      return pageScroller($('screen-' + name)).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
     }
     if (location.hash === '#home') return menu[name]();
     afterHome = menu[name];
@@ -274,7 +275,7 @@
 
   function enter(form, name, goal) {
     form.querySelector('.error').textContent = '';
-    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); saveUnit(name, 'kg'); } // a new account starts without anyone's records
+    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); saveUnit(name, 'kg'); saveHeight(name, { unit: 'cm' }); } // a new account starts without anyone's records
     setUser(name);
     if (goal) startGoal(goal);
     load(() => { form.reset(); go('home'); });
@@ -517,7 +518,8 @@
   // the order it happened, so it is all still there after a refresh:
   // { 'YYYY-MM-DD': ['weight', ['lunch', 'Hummus'], { meal: 'lunch', food: [...] }] }
   // is a deleted record, a deleted food and an added food. { weight: 68.5 } is a
-  // recorded weight, always in kg; a second one on the same day replaces the first.
+  // recorded weight, always in kg, and { bmi: 22.5 } a recorded BMI; a second one on
+  // the same day replaces the first.
   const changesInMemory = {}; // for browsers that block storage
   function savedChanges() {
     try { return JSON.parse(localStorage.getItem('repwrk-deleted-' + user)) || changesInMemory[user] || {}; } catch {}
@@ -530,6 +532,7 @@
   function applyChange(key, change) {
     if (Array.isArray(change)) dropFood(key, ...change);
     else if (change.weight) (logs[key] ??= {}).weight = change.weight;
+    else if (change.bmi) (logs[key] ??= {}).bmi = change.bmi;
     else if (change.food) addFood(key, change.meal, change.food);
     else dropRecord(key, change);
   }
@@ -654,6 +657,9 @@
   }
 
   const BMI_RANGES = [['Underweight', 18.5], ['Normal weight', 25], ['Overweight', 30], ['Obesity', Infinity]];
+  const bmiRange = bmi => bmi == null ? -1 : BMI_RANGES.findIndex(([, below]) => bmi < below);
+  // Colours the row of the guide that a BMI falls in.
+  const markRange = (guide, bmi) => [...$(guide).children].forEach((row, i) => row.classList.toggle('current', i === bmiRange(bmi)));
   const whole = n => n.toLocaleString('en-US');
   // Where the calorie number sits over its line. An empty day lines up with the
   // middle of the small 0 under the line, and big numbers stay inside the card.
@@ -726,8 +732,7 @@
     const [bmi] = newest('bmi');
     set('card-bmi', bmi ? bmi.value : '');
     $('card-bmi-date').textContent = !bmi ? 'No BMI recorded yet' : bmi.key === now ? 'Recorded today' : lastRecorded(bmi.key);
-    const range = bmi ? BMI_RANGES.findIndex(([, below]) => bmi.value < below) : -1;
-    [...$('card-bmi-ranges').children].forEach((row, i) => row.classList.toggle('current', i === range));
+    markRange('card-bmi-ranges', bmi?.value);
 
     $('card-weight-caption').textContent = fillWeight('card-weight', 'card-weight-last') ? 'Previous Weight' : 'Current Weight';
   }
@@ -770,7 +775,7 @@
     } else $('tile-weight').hidden = true;
 
     if (fillTile('bmi', bmi, String(bmi))) {
-      const range = BMI_RANGES.findIndex(([, below]) => bmi < below);
+      const range = bmiRange(bmi);
       $('log-bmi-hint').textContent = BMI_RANGES[range][0];
       document.querySelectorAll('.range i').forEach((part, i) => part.classList.toggle('on', i === range));
       $('log-bmi-mark').style.left = Math.min(96, Math.max(4, (bmi - 15) / 20 * 100)) + '%'; // the bar runs from 15 to 35
@@ -955,6 +960,7 @@
     if (foodWasToday) foodDay = now;
     if (location.hash === '#calories') pickFoodDay(foodDay);
     if (location.hash === '#weight') showWeight();
+    if (location.hash === '#bmi') showBmi();
   }
   document.addEventListener('visibilitychange', keepTime);
   setInterval(keepTime, 1000); // also catches midnight while the app is open
@@ -1127,20 +1133,7 @@
     if (tab) { meal = tab.dataset.meal; showMeal(); }
   });
 
-  /* ---------- Weight ---------- */
-  function showWeight(opening) {
-    fillWeight('weigh-now', 'weigh-last');
-    if (opening) restart($('weigh-card'), 'play');
-    count($('weigh-now'));
-    for (const button of $('units').children) button.setAttribute('aria-pressed', button.dataset.unit === weightUnit());
-
-    if (opening) period = 'week';
-    showHistory(opening);
-    drawChart(opening);
-  }
-
-  // The weights of the chosen period, newest first, each with what changed since the
-  // time before. Eight fit on a page; the older ones are a swipe away.
+  /* ---------- History and Progress ---------- */
   const PERIODS = {
     week: () => [sundayOf(today()), 'this week'],
     last: () => [addDays(sundayOf(today()), -7), 'last week', addDays(sundayOf(today()), -1)],
@@ -1148,74 +1141,198 @@
     90: () => [addDays(today(), -89), 'in the last 90 days'],
   };
   const ROWS = 8;
-  let period = 'week';
-  function showHistory(fromStart) {
-    const [first, words, last = today()] = PERIODS[period]();
-    for (const button of $('periods').children) button.setAttribute('aria-pressed', button.dataset.period === period);
-    const all = weights();
-    const rows = all.map(({ key, kg }, i) => {
-      if (key < keyOf(first) || key > keyOf(last)) return null;
-      const change = i ? weightChange(all[i - 1].kg, kg) : 'First record';
-      const way = !/^[−+]/.test(change) ? '' : change[0] === '+' ? 'up' : 'down';
-      const label = make('span', 'change ' + way, way ? change.slice(1) : change);
-      if (way) label.prepend(make('span', 'spoken', way === 'up' ? 'Gained ' : 'Lost '), way === 'up' ? '▲ ' : '▼ ');
-      return make('li', '', make('span', 'when', key === keyOf(today()) ? 'Today' : say(dateOf(key), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })),
-        make('b', '', weightText(kg)), label);
-    }).filter(Boolean).reverse();
-    const list = $('weigh-list');
-    const at = list.scrollLeft;
-    const pages = Array.from({ length: Math.ceil(rows.length / ROWS) }, (_, i) => make('ol', '', ...rows.slice(i * ROWS, (i + 1) * ROWS)));
-    list.replaceChildren(...(pages.length ? pages : [make('p', 'none', `No weight recorded ${words}`)]));
-    list.scrollLeft = fromStart ? 0 : at;
-    if (pages.length > 1) list.tabIndex = 0; else list.removeAttribute('tabindex');
-    $('swipe-more').classList.toggle('off', pages.length < 2);
-    $('swipe-hint').disabled = pages.length < 2;
-    $('page-dots').replaceChildren(...pages.map(() => make('i')));
-    markPage();
-  }
-  const pageOf = list => Math.round(list.scrollLeft / (list.clientWidth || 1));
-  function markPage() {
-    const page = pageOf($('weigh-list')), dots = [...$('page-dots').children];
-    const atEnd = dots.length > 1 && page >= dots.length - 1;
-    dots.forEach((dot, i) => dot.classList.toggle('on', i === page));
-    $('swipe-more').classList.toggle('end', atEnd);
-    const words = atEnd ? 'Swipe right for newer records' : 'Swipe left for older records';
-    if ($('swipe-hint').lastChild.textContent !== words) $('swipe-hint').lastChild.textContent = words;
-  }
-  function goToPage(page) {
-    $('weigh-list').scrollTo({ left: page * $('weigh-list').clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
-  }
-  $('weigh-list').addEventListener('scroll', markPage, { passive: true });
-  $('swipe-hint').addEventListener('click', () => goToPage(pageOf($('weigh-list')) + ($('swipe-more').classList.contains('end') ? -1 : 1)));
-  $('periods').addEventListener('click', e => {
-    const button = e.target.closest('button');
-    if (!button || button.dataset.period === period) return;
-    period = button.dataset.period;
-    showHistory(true);
-    restart($('weigh-list'), 'fresh');
-  });
-  // Fingers swipe the pages natively; this lets a mouse drag them too.
-  {
-    const list = $('weigh-list');
-    let hold = null, settle;
-    list.addEventListener('pointerdown', e => {
-      if (e.pointerType !== 'mouse' || e.button || $('swipe-hint').disabled) return;
-      clearTimeout(settle);
-      hold = { x: e.clientX, left: list.scrollLeft, page: pageOf(list) };
-      list.setPointerCapture(e.pointerId);
-      list.classList.add('dragging');
+  // Adds both sections to a page. `records` gives every day with a record, oldest first,
+  // as [{ key, value }, ...]; `number`, `text` and `difference` say how to show them.
+  function tracker(screen, { name, records, number, text, difference }) {
+    screen.append($('tracker').content.cloneNode(true));
+    const [periods, list, more, hint, pageDots, note, chart, svg, tip] = ['periods', 'weigh-list', 'swipe-more', 'swipe-hint', 'page-dots', 'progress-note', 'chart', 'chart-svg', 'chart-tip']
+      .map(part => screen.querySelector('.' + part));
+
+    // The records of the chosen period, newest first, each with what changed since the
+    // time before. Eight fit on a page; the older ones are a swipe away.
+    let period = 'week';
+    function showHistory(fromStart) {
+      const [first, words, last = today()] = PERIODS[period]();
+      for (const button of periods.children) button.setAttribute('aria-pressed', button.dataset.period === period);
+      const all = records();
+      const rows = all.map(({ key, value }, i) => {
+        if (key < keyOf(first) || key > keyOf(last)) return null;
+        const change = i ? difference(all[i - 1].value, value) : 'First record';
+        const way = !/^[−+]/.test(change) ? '' : change[0] === '+' ? 'up' : 'down';
+        const label = make('span', 'change ' + way, way ? change.slice(1) : change);
+        if (way) label.prepend(make('span', 'spoken', way === 'up' ? 'Up ' : 'Down '), way === 'up' ? '▲ ' : '▼ ');
+        return make('li', '', make('span', 'when', key === keyOf(today()) ? 'Today' : say(dateOf(key), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })),
+          make('b', '', text(value)), label);
+      }).filter(Boolean).reverse();
+      const at = list.scrollLeft;
+      const pages = Array.from({ length: Math.ceil(rows.length / ROWS) }, (_, i) => make('ol', '', ...rows.slice(i * ROWS, (i + 1) * ROWS)));
+      list.replaceChildren(...(pages.length ? pages : [make('p', 'none', `No ${name} recorded ${words}`)]));
+      list.scrollLeft = fromStart ? 0 : at;
+      if (pages.length > 1) list.tabIndex = 0; else list.removeAttribute('tabindex');
+      more.classList.toggle('off', pages.length < 2);
+      hint.disabled = pages.length < 2;
+      pageDots.replaceChildren(...pages.map(() => make('i')));
+      markPage();
+    }
+    const pageOf = list => Math.round(list.scrollLeft / (list.clientWidth || 1));
+    function markPage() {
+      const page = pageOf(list), dots = [...pageDots.children];
+      const atEnd = dots.length > 1 && page >= dots.length - 1;
+      dots.forEach((dot, i) => dot.classList.toggle('on', i === page));
+      more.classList.toggle('end', atEnd);
+      const words = atEnd ? 'Swipe right for newer records' : 'Swipe left for older records';
+      if (hint.lastChild.textContent !== words) hint.lastChild.textContent = words;
+    }
+    function goToPage(page) {
+      list.scrollTo({ left: page * list.clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
+    }
+    list.addEventListener('scroll', markPage, { passive: true });
+    hint.addEventListener('click', () => goToPage(pageOf(list) + (more.classList.contains('end') ? -1 : 1)));
+    periods.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button || button.dataset.period === period) return;
+      period = button.dataset.period;
+      showHistory(true);
+      restart(list, 'fresh');
     });
-    list.addEventListener('pointermove', e => { if (hold) list.scrollLeft = hold.left - (e.clientX - hold.x) / fit; });
-    const release = e => {
-      if (!hold) return;
-      const moved = (e.clientX - hold.x) / fit;
-      const page = hold.page - (Math.abs(moved) > 40 ? Math.sign(moved) : 0);
-      hold = null;
-      goToPage(Math.max(0, Math.min($('page-dots').children.length - 1, page)));
-      settle = setTimeout(() => list.classList.remove('dragging'), 500);
+    // Fingers swipe the pages natively; this lets a mouse drag them too.
+    {
+      let hold = null, settle;
+      list.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse' || e.button || hint.disabled) return;
+        clearTimeout(settle);
+        hold = { x: e.clientX, left: list.scrollLeft, page: pageOf(list) };
+        list.setPointerCapture(e.pointerId);
+        list.classList.add('dragging');
+      });
+      list.addEventListener('pointermove', e => { if (hold) list.scrollLeft = hold.left - (e.clientX - hold.x) / fit; });
+      const release = e => {
+        if (!hold) return;
+        const moved = (e.clientX - hold.x) / fit;
+        const page = hold.page - (Math.abs(moved) > 40 ? Math.sign(moved) : 0);
+        hold = null;
+        goToPage(Math.max(0, Math.min(pageDots.children.length - 1, page)));
+        settle = setTimeout(() => list.classList.remove('dragging'), 500);
+      };
+      list.addEventListener('pointerup', release);
+      list.addEventListener('pointercancel', release);
+    }
+
+    // The progress chart: one line, spaced by date. Touching or pointing at it, or the
+    // arrow keys, show the date and number of the nearest day.
+    let plotted = []; // [{ x, y, text }, ...]
+    let pointed = -1;
+    function drawChart(animate) {
+      const all = records();
+      chart.hidden = !all.length;
+      const width = svg.clientWidth, height = 230;
+      const box = { left: 40, right: width - 22, top: 30, bottom: height - 28 };
+      const add = (tag, attributes, text) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+        if (text != null) el.textContent = text;
+        svg.append(el);
+        return el;
+      };
+      svg.replaceChildren();
+      point(-1);
+      plotted = [];
+      const first = all[0], last = all[all.length - 1];
+      const short = key => say(dateOf(key), { month: 'short', day: 'numeric' });
+      note.textContent = !first ? 'Your progress shows here once you record your ' + name + '.'
+        : first === last ? 'Record your ' + name + ' on another day to see your progress.'
+        : difference(first.value, last.value) + ' since ' + short(first.key);
+      if (!first || !width) return;
+      chart.setAttribute('aria-label', `Line chart of your ${name}. ${short(first.key)}: ${text(first.value)}. ${short(last.key)}: ${text(last.value)}. Every record is in the history above.`);
+
+      // Two to five round numbers up the side, with the line between them.
+      const values = all.map(day => number(day.value));
+      let low = Math.min(...values), high = Math.max(...values);
+      const step = [.5, 1, 2, 5, 10, 20, 50, 100, 200].find(size => Math.ceil(high / size) - Math.floor(low / size) <= 4) || 500;
+      low = Math.floor(low / step) * step;
+      if (values[values.length - 1] - low < step / 2) low -= step; // room for the newest record under its dot
+      high = Math.max(Math.ceil(high / step) * step, low + 2 * step);
+      const yOf = value => box.bottom - (value - low) / (high - low) * (box.bottom - box.top);
+      for (let value = low; value <= high + .01; value += step) {
+        add('line', { class: 'grid', x1: box.left, x2: width - 6, y1: yOf(value), y2: yOf(value) });
+        add('text', { class: 'axis', x: box.left - 8, y: yOf(value) + 4, 'text-anchor': 'end' }, step < 1 ? value.toFixed(1) : value);
+      }
+      const start = dateOf(first.key), span = dateOf(last.key) - start;
+      const xOf = key => span ? box.left + 8 + (dateOf(key) - start) / span * (box.right - box.left - 8) : (box.left + box.right) / 2;
+      plotted = all.map((day, i) => ({ x: xOf(day.key), y: yOf(values[i]), text: `${short(day.key)}: ${text(day.value)}` }));
+      add('text', { class: 'axis', x: plotted[0].x, y: height - 6, 'text-anchor': span ? 'start' : 'middle' }, short(first.key));
+      if (span) add('text', { class: 'axis', x: width - 6, y: height - 6, 'text-anchor': 'end' }, short(last.key));
+
+      const line = add('path', { class: 'line', pathLength: 1, d: 'M' + plotted.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L') });
+      if (animate) line.classList.add('draw');
+      if (plotted.length <= 31) for (const p of plotted) add('circle', { class: 'day', cx: p.x, cy: p.y, r: 3 });
+      const end = plotted[plotted.length - 1];
+      add('circle', { class: 'day end', cx: end.x, cy: end.y, r: 5 });
+      // The newest record is written on the chart, on the side the line does not come from.
+      const under = plotted.length > 1 && plotted[plotted.length - 2].y < end.y && end.y + 24 < box.bottom;
+      add('text', { class: 'value', x: Math.min(end.x + 10, width - 6), y: under ? end.y + 23 : end.y - 13, 'text-anchor': span ? 'end' : 'middle' }, text(last.value));
+      add('line', { class: 'cross', y1: box.top, y2: box.bottom, x1: 0, x2: 0, visibility: 'hidden' });
+      add('circle', { class: 'day here', r: 6, visibility: 'hidden' });
+    }
+    function point(i) {
+      pointed = i;
+      const p = plotted[i];
+      tip.hidden = !p;
+      const [cross, here] = ['.cross', '.here'].map(name => svg.querySelector(name));
+      if (cross) for (const mark of [cross, here]) mark.setAttribute('visibility', p ? 'visible' : 'hidden');
+      if (!p) return;
+      cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x);
+      here.setAttribute('cx', p.x); here.setAttribute('cy', p.y);
+      tip.textContent = p.text;
+      const half = tip.offsetWidth / 2, width = chart.clientWidth;
+      tip.style.left = Math.max(half, Math.min(width - half, p.x)) + 'px';
+    }
+    function pointNear(e) {
+      const area = chart.getBoundingClientRect();
+      const x = (e.clientX - area.left) / fit;
+      let best = -1;
+      plotted.forEach((p, i) => { if (best < 0 || Math.abs(p.x - x) < Math.abs(plotted[best].x - x)) best = i; });
+      if (best !== pointed) point(best);
+    }
+    chart.addEventListener('pointerdown', pointNear);
+    chart.addEventListener('pointermove', pointNear);
+    chart.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') point(-1); }); // a finger's stays up to read
+    chart.addEventListener('blur', () => point(-1));
+    chart.addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step || !plotted.length) return;
+      e.preventDefault();
+      point(pointed < 0 ? plotted.length - 1 : Math.max(0, Math.min(plotted.length - 1, pointed + step)));
+    });
+    addEventListener('resize', () => { if (!screen.hidden) drawChart(); });
+
+    return {
+      show(opening) {
+        if (opening) period = 'week';
+        showHistory(opening);
+        drawChart(opening);
+      },
+      // Shows today's new record at the top of the list.
+      added() {
+        if (period === 'last') { period = 'week'; showHistory(); }
+        list.scrollLeft = 0;
+        restart(list.querySelector('li'), 'new');
+      },
     };
-    list.addEventListener('pointerup', release);
-    list.addEventListener('pointercancel', release);
+  }
+
+  /* ---------- Weight ---------- */
+  const weightTracker = tracker($('screen-weight'), {
+    name: 'weight', number: inUnit, text: weightText, difference: weightChange,
+    records: () => weights().map(({ key, kg }) => ({ key, value: kg })),
+  });
+  function showWeight(opening) {
+    fillWeight('weigh-now', 'weigh-last');
+    if (opening) restart($('weigh-card'), 'play');
+    count($('weigh-now'));
+    for (const button of $('units').children) button.setAttribute('aria-pressed', button.dataset.unit === weightUnit());
+
+    weightTracker.show(opening);
   }
 
   $('units').addEventListener('click', e => {
@@ -1241,100 +1358,163 @@
     picked = today(); // the homepage opens on what was just recorded
     $('weigh-input').value = '';
     $('weigh-input').blur(); // puts the keyboard away
-    if (period === 'last') period = 'week'; // so that it is in the list
     showWeight();
-    $('weigh-list').scrollLeft = 0;
-    restart($('weigh-list').querySelector('li'), 'new');
+    weightTracker.added();
     toast(again ? `Today’s weight is changed to ${shown.toFixed(1)}${weightUnit()}.` : `${shown.toFixed(1)}${weightUnit()} is recorded for today.`);
   });
 
-  // The progress chart: one line, spaced by date. Touching or pointing at it, or the
-  // arrow keys, show the date and weight of the nearest day.
-  let plotted = []; // [{ x, y, text }, ...]
-  let pointed = -1;
-  function drawChart(animate) {
-    const svg = $('chart-svg'), all = weights();
-    $('chart').hidden = !all.length;
-    const width = svg.clientWidth, height = 230;
-    const box = { left: 40, right: width - 22, top: 30, bottom: height - 28 };
-    const add = (tag, attributes, text) => {
-      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-      for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
-      if (text != null) el.textContent = text;
-      svg.append(el);
-      return el;
-    };
-    svg.replaceChildren();
-    point(-1);
-    plotted = [];
-    const first = all[0], last = all[all.length - 1];
-    const short = key => say(dateOf(key), { month: 'short', day: 'numeric' });
-    $('progress-note').textContent = !first ? 'Your progress shows here once you record your weight.'
-      : first === last ? 'Record your weight on another day to see your progress.'
-      : weightChange(first.kg, last.kg) + ' since ' + short(first.key);
-    if (!first || !width) return;
-    $('chart').setAttribute('aria-label', `Line chart of your weight. ${short(first.key)}: ${weightText(first.kg)}. ${short(last.key)}: ${weightText(last.kg)}. Every weight is in the history above.`);
-
-    // Two to five round numbers up the side, with the line between them.
-    const values = all.map(day => inUnit(day.kg));
-    let low = Math.min(...values), high = Math.max(...values);
-    const step = [.5, 1, 2, 5, 10, 20, 50, 100, 200].find(size => Math.ceil(high / size) - Math.floor(low / size) <= 4) || 500;
-    low = Math.floor(low / step) * step;
-    if (values[values.length - 1] - low < step / 2) low -= step; // room for the newest weight under its dot
-    high = Math.max(Math.ceil(high / step) * step, low + 2 * step);
-    const yOf = value => box.bottom - (value - low) / (high - low) * (box.bottom - box.top);
-    for (let value = low; value <= high + .01; value += step) {
-      add('line', { class: 'grid', x1: box.left, x2: width - 6, y1: yOf(value), y2: yOf(value) });
-      add('text', { class: 'axis', x: box.left - 8, y: yOf(value) + 4, 'text-anchor': 'end' }, step < 1 ? value.toFixed(1) : value);
-    }
-    const start = dateOf(first.key), span = dateOf(last.key) - start;
-    const xOf = key => span ? box.left + 8 + (dateOf(key) - start) / span * (box.right - box.left - 8) : (box.left + box.right) / 2;
-    plotted = all.map((day, i) => ({ x: xOf(day.key), y: yOf(values[i]), text: `${short(day.key)}: ${weightText(day.kg)}` }));
-    add('text', { class: 'axis', x: plotted[0].x, y: height - 6, 'text-anchor': span ? 'start' : 'middle' }, short(first.key));
-    if (span) add('text', { class: 'axis', x: width - 6, y: height - 6, 'text-anchor': 'end' }, short(last.key));
-
-    const line = add('path', { class: 'line', pathLength: 1, d: 'M' + plotted.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L') });
-    if (animate) line.classList.add('draw');
-    if (plotted.length <= 31) for (const p of plotted) add('circle', { class: 'day', cx: p.x, cy: p.y, r: 3 });
-    const end = plotted[plotted.length - 1];
-    add('circle', { class: 'day end', cx: end.x, cy: end.y, r: 5 });
-    // The newest weight is written on the chart, on the side the line does not come from.
-    const under = plotted.length > 1 && plotted[plotted.length - 2].y < end.y && end.y + 24 < box.bottom;
-    add('text', { class: 'value', x: Math.min(end.x + 10, width - 6), y: under ? end.y + 23 : end.y - 13, 'text-anchor': span ? 'end' : 'middle' }, weightText(last.kg));
-    add('line', { class: 'cross', y1: box.top, y2: box.bottom, x1: 0, x2: 0, visibility: 'hidden' });
-    add('circle', { class: 'day here', r: 6, visibility: 'hidden' });
-  }
-  function point(i) {
-    pointed = i;
-    const p = plotted[i], tip = $('chart-tip');
-    tip.hidden = !p;
-    const [cross, here] = ['.cross', '.here'].map(name => $('chart-svg').querySelector(name));
-    if (cross) for (const mark of [cross, here]) mark.setAttribute('visibility', p ? 'visible' : 'hidden');
-    if (!p) return;
-    cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x);
-    here.setAttribute('cx', p.x); here.setAttribute('cy', p.y);
-    tip.textContent = p.text;
-    const half = tip.offsetWidth / 2, width = $('chart').clientWidth;
-    tip.style.left = Math.max(half, Math.min(width - half, p.x)) + 'px';
-  }
-  function pointNear(e) {
-    const area = $('chart').getBoundingClientRect();
-    const x = (e.clientX - area.left) / fit;
-    let best = -1;
-    plotted.forEach((p, i) => { if (best < 0 || Math.abs(p.x - x) < Math.abs(plotted[best].x - x)) best = i; });
-    if (best !== pointed) point(best);
-  }
-  $('chart').addEventListener('pointerdown', pointNear);
-  $('chart').addEventListener('pointermove', pointNear);
-  $('chart').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') point(-1); }); // a finger's stays up to read
-  $('chart').addEventListener('blur', () => point(-1));
-  $('chart').addEventListener('keydown', e => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (!step || !plotted.length) return;
-    e.preventDefault();
-    point(pointed < 0 ? plotted.length - 1 : Math.max(0, Math.min(plotted.length - 1, pointed + step)));
+  /* ---------- BMI ---------- */
+  // Weight in kilograms divided by height in metres, squared.
+  const bmis = () => Object.keys(logs).filter(key => key <= keyOf(today()) && logs[key].bmi != null).sort()
+    .map(key => ({ key, value: logs[key].bmi }));
+  const bmiTracker = tracker($('screen-bmi'), {
+    name: 'BMI', records: bmis, number: bmi => bmi, text: bmi => bmi.toFixed(1),
+    difference(from, to) {
+      const amount = Math.abs(to - from).toFixed(1);
+      return amount === '0.0' ? 'No change' : (to < from ? '−' : '+') + amount;
+    },
   });
-  addEventListener('resize', () => { if (!$('screen-weight').hidden) drawChart(); });
+
+  // Height is remembered, always in cm, with the unit each person chose. Once entered
+  // it is locked, until Edit is tapped.
+  let editingHeight = false;
+  const heightLocked = () => !!savedHeight().cm && !editingHeight;
+  const heightsInMemory = {}; // for browsers that block storage
+  function savedHeight() {
+    try { return JSON.parse(localStorage.getItem('repwrk-height-' + user)) || heightsInMemory[user] || { unit: 'cm' }; } catch {}
+    return heightsInMemory[user] || { unit: 'cm' };
+  }
+  function saveHeight(name, height) {
+    heightsInMemory[name] = height;
+    try { localStorage.setItem('repwrk-height-' + name, JSON.stringify(height)); } catch {}
+  }
+  const tenth = n => Math.round(n * 10) / 10;
+  // The number in a field, NaN if it is not one, or null if it is empty.
+  function numberIn(field) {
+    const text = field.value.trim().replace(',', '.');
+    return !text ? null : /^(\d+\.?\d*|\.\d+)$/.test(text) ? +text : NaN;
+  }
+  // The height typed, in cm. Inches may be left empty.
+  function typedHeight(unit) {
+    if (heightLocked()) return savedHeight().cm;
+    const height = numberIn($('bmi-height')), inches = numberIn($('bmi-inches'));
+    if (unit === 'cm' || height == null) return height;
+    return inches < 12 ? (height * 12 + inches) * 2.54 : NaN;
+  }
+  function writeHeight(unit, cm) {
+    const inches = tenth(cm / 2.54), locked = heightLocked();
+    $('bmi-height').readOnly = locked;
+    $('bmi-inches').hidden = locked || unit === 'cm';
+    if (locked) return void ($('bmi-height').value = unit === 'cm' ? tenth(cm) + ' cm' : `${Math.floor(inches / 12)} ft ${tenth(inches % 12)} in`);
+    $('bmi-height').value = !cm ? '' : unit === 'cm' ? tenth(cm) : Math.floor(inches / 12);
+    $('bmi-inches').value = !cm || unit === 'cm' ? '' : tenth(inches % 12);
+  }
+  // What is wrong with the height, as [message, field], or nothing.
+  function heightProblem() {
+    if (heightLocked()) return;
+    const { unit } = savedHeight(), cm = typedHeight(unit), inches = $('bmi-inches');
+    if (cm == null) return ['Enter your height.', $('bmi-height')];
+    if (unit === 'ft' && !(numberIn(inches) < 12)) return ['Enter inches from 0 to 11.9.', inches];
+    if (!(cm >= 100 && cm <= 250)) return [unit === 'cm' ? 'Enter a height from 100 to 250 cm.' : 'Enter a height from 3 ft 4 in to 8 ft 2 in.', $('bmi-height')];
+  }
+  function lockHeight() {
+    const { unit } = savedHeight(), cm = typedHeight(unit);
+    saveHeight(user, { unit, cm });
+    editingHeight = false;
+    writeHeight(unit, cm);
+    showHeight();
+  }
+  function showHeight() {
+    const { unit } = savedHeight(), locked = heightLocked();
+    for (const button of $('height-units').children) button.setAttribute('aria-pressed', button.dataset.unit === unit);
+    $('bmi-height-label').textContent = unit === 'ft' && !locked ? 'Height (ft and in)' : 'Height';
+    $('bmi-height').placeholder = unit === 'ft' ? 'ft' : '0';
+    $('height-edit').classList.toggle('saving', !locked);
+    $('height-edit').lastChild.textContent = locked ? 'Edit' : 'Save';
+    $('height-edit').setAttribute('aria-label', locked ? 'Edit height' : 'Save height');
+  }
+  // Opens with the height used last time and the newest weight.
+  function fillBmiForm() {
+    editingHeight = false;
+    const { unit, cm } = savedHeight();
+    writeHeight(unit, cm);
+    const weight = weights().pop();
+    $('bmi-weight').value = weight ? inUnit(weight.kg).toFixed(1) : '';
+    $('bmi-form').querySelector('.error').textContent = '';
+  }
+  function showBmi(opening) {
+    const [before, bmi] = [null, null, ...bmis()].slice(-2);
+    Object.assign($('bmi-now').dataset, { to: bmi ? bmi.value : '', from: bmi ? (before || bmi).value : 0 });
+    $('bmi-last').textContent = !bmi ? 'No BMI recorded yet' : bmi.key !== keyOf(today()) ? lastRecorded(bmi.key)
+      : before ? 'Last BMI Recorded: ' + before.value.toFixed(1) : 'First record';
+    markRange('bmi-ranges', bmi?.value);
+    if (opening) restart($('bmi-card'), 'play');
+    count($('bmi-now'));
+
+    showHeight();
+    for (const button of $('bmi-units').children) button.setAttribute('aria-pressed', button.dataset.unit === weightUnit());
+    bmiTracker.show(opening);
+  }
+
+  $('height-edit').addEventListener('click', () => {
+    const form = $('bmi-form');
+    form.querySelector('.error').textContent = '';
+    if (heightLocked()) {
+      const { unit, cm } = savedHeight();
+      editingHeight = true;
+      writeHeight(unit, cm);
+      showHeight();
+      $('bmi-height').focus();
+      return $('bmi-height').select();
+    }
+    const problem = heightProblem();
+    if (problem) return fail(form, ...problem);
+    lockHeight();
+    document.activeElement?.blur();
+    toast('Your height is saved.');
+  });
+  // Changing a unit also converts what is already typed.
+  $('height-units').addEventListener('click', e => {
+    const unit = e.target.closest('button')?.dataset.unit, saved = savedHeight();
+    if (!unit || unit === saved.unit) return;
+    const cm = typedHeight(saved.unit);
+    saveHeight(user, { ...saved, unit });
+    writeHeight(unit, cm);
+    $('bmi-form').querySelector('.error').textContent = '';
+    showHeight();
+  });
+  $('bmi-units').addEventListener('click', e => {
+    const unit = e.target.closest('button')?.dataset.unit;
+    if (!unit || unit === weightUnit()) return;
+    const typed = numberIn($('bmi-weight'));
+    if (typed) $('bmi-weight').value = (unit === 'lbs' ? typed * POUNDS : typed / POUNDS).toFixed(1);
+    saveUnit(user, unit);
+    $('bmi-form').querySelector('.error').textContent = '';
+    fillCards();
+    showBmi();
+  });
+  $('bmi-form').addEventListener('input', () => { $('bmi-form').querySelector('.error').textContent = ''; });
+  $('bmi-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.currentTarget, { unit } = savedHeight();
+    const cm = typedHeight(unit), weight = numberIn($('bmi-weight'));
+    const problem = heightProblem();
+    if (problem) return fail(form, ...problem);
+    const [low, high] = weightUnit() === 'kg' ? [20, 400] : [45, 880];
+    if (weight == null) return fail(form, 'Enter your weight.', $('bmi-weight'));
+    if (!(weight >= low && weight <= high)) return fail(form, `Enter a weight from ${low} to ${high} ${weightUnit()}.`, $('bmi-weight'));
+    const bmi = tenth((weightUnit() === 'kg' ? weight : weight / POUNDS) / (cm / 100) ** 2);
+    if (bmi < 8 || bmi >= 100) return fail(form, 'Please check your height and weight.', $('bmi-weight'));
+    form.querySelector('.error').textContent = '';
+    lockHeight();
+    change(today(), { bmi });
+    picked = today(); // the homepage opens on what was just recorded
+    document.activeElement?.blur(); // puts the keyboard away
+    showBmi();
+    bmiTracker.added();
+    pageScroller($('screen-bmi')).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); // to the result
+    toast(`Your BMI is ${bmi.toFixed(1)}: ${BMI_RANGES[bmiRange(bmi)][0]}. Recorded for today.`);
+  });
 
   /* ---------- Add Food ---------- */
   // First the meal, then the foods to choose from. Each plus records one portion on
