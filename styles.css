@@ -79,6 +79,8 @@ a { color: inherit; text-decoration: none; }
   --gutter: clamp(36px, 26cqw - 44px, 72px);
   padding: calc(var(--screen) * .08 + var(--safe-top)) var(--gutter) calc(32px + var(--safe-bottom));
 }
+.auth { position: relative; }
+.auth-back { position: absolute; left: 10px; top: calc(var(--safe-top) + 7px); }
 .auth-logo { display: block; width: 44cqw; margin: 0 auto; }
 h1 { font: 400 calc((100cqw - 2 * var(--gutter)) / 7)/1.3 var(--display); white-space: nowrap; }
 .tagline { font: clamp(13px, 3.4cqw, 15px)/1.4 var(--display); }
@@ -99,11 +101,20 @@ h1 { font: 400 calc((100cqw - 2 * var(--gutter)) / 7)/1.3 var(--display); white-
 
 form { display: flex; flex-direction: column; }
 label { margin-bottom: 5px; font-size: 13px; line-height: 18px; }
-input {
+input, select {
   width: 100%; height: 40px; margin-bottom: 14px; padding: 0 12px;
   border: 0; border-radius: 8px; background: var(--paper); color: #101713; font: 16px var(--body);
 }
 input[type=password] { font-family: "Password Dots", var(--body); }
+select {
+  appearance: none; -webkit-appearance: none; padding-right: 40px; cursor: pointer;
+  background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Cpath d='M1.500 1h13L8 8z' fill='%23101713' stroke='%23101713' stroke-width='1.500' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+select:has(option[value=""]:checked) { color: #66716b; font-size: 13px; }
+select option { color: #101713; background: #fff; }
+.step { display: contents; }
+.birthday { display: grid; grid-template-columns: 56px 56px 84px; gap: 10px; }
+.birthday input { padding: 0 4px; text-align: center; }
 input::placeholder { color: #66716b; font-size: 13px; }
 .error { min-height: 20px; margin: -8px 0 4px; color: #ff9b8f; font-size: 13px; line-height: 20px; }
 .primary { width: 100%; height: 42px; font-size: 14px; }
@@ -127,7 +138,7 @@ input::placeholder { color: #66716b; font-size: 13px; }
   .auth { padding-block: calc(var(--screen) * .04) 16px; }
   .auth-logo { width: 40cqw; }
   .tabs { margin: 14px 0 16px; }
-  input { margin-bottom: 11px; }
+  input, select { margin-bottom: 11px; }
   .demo { margin-top: 16px; padding: 10px 14px; gap: 3px; }
 }
 

@@ -63,13 +63,16 @@
     keepPlace(); // the page being left is still on screen here
     const wanted = location.hash.slice(1);
     const article = wanted.startsWith('notes/') && ARTICLES.find(a => 'notes/' + a.id === wanted);
-    const isPrivate = !['login', 'signup'].includes(wanted);
+    const isPrivate = !['login', 'signup', 'signup-account'].includes(wanted);
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
     if (user && (!isPrivate || !(article || ['home', 'calories', 'notifications'].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
+
+    // The second sign-up step needs the first one filled in.
+    if (wanted === 'signup-account' && aboutProblem()) return history.replaceState(history.state, '', '#signup'), show();
 
     // A page without a number is new; one with a number was reached by going back.
     if (history.state?.visit == null) {
@@ -86,10 +89,12 @@
     $('screen-calories').hidden = wanted !== 'calories';
     if (article) fillArticle(article);
     $('login-form').hidden = wanted !== 'login';
-    $('signup-form').hidden = wanted !== 'signup';
+    $('signup-form').hidden = !wanted.startsWith('signup');
+    $('signup-back').hidden = wanted !== 'signup-account';
+    if (wanted.startsWith('signup')) showStep(wanted === 'signup-account');
     for (const tab of document.querySelectorAll('[data-tab]')) {
-      tab.toggleAttribute('aria-current', tab.dataset.tab === wanted);
-      if (tab.dataset.tab === wanted) tab.setAttribute('aria-current', 'page');
+      if (wanted.startsWith(tab.dataset.tab)) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
     }
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
@@ -190,10 +195,14 @@
     field.focus();
   }
 
-  function enter(form, name) {
+  function enter(form, name, goal) {
     form.reset();
     form.querySelector('.error').textContent = '';
     setUser(name);
+    if (goal) {
+      startGoal(goal);
+      afterHome = () => toast(`Your daily goal is ${goal.toLocaleString('en-US')} calories.`);
+    }
     go('home');
   }
 
@@ -208,19 +217,69 @@
     enter(form, name);
   });
 
+  // Sign-up. The sex chosen in the first step sets the starting calorie goal.
+  const STARTING_GOALS = { female: 2000, male: 2500 };
+
+  function showStep(account) {
+    $('signup-about').hidden = account;
+    $('signup-account').hidden = !account;
+    $('signup-submit').textContent = account ? 'SIGN UP' : 'NEXT';
+    $('signup-form').querySelector('.error').textContent = '';
+  }
+
+  // The first thing wrong in the first step, as [message, field], or nothing.
+  function aboutProblem() {
+    const [month, day, year] = ['month', 'day', 'year'].map(part => $('signup-' + part));
+    if (!$('signup-first').value.trim()) return ['Enter your first name.', $('signup-first')];
+    if (!$('signup-last').value.trim()) return ['Enter your last name.', $('signup-last')];
+    const missing = [month, day, year].find(field => !field.value);
+    if (missing) return ['Enter your full birthday.', missing];
+    const [m, d, y] = [+month.value, +day.value, +year.value];
+    const now = new Date();
+    if (m < 1 || m > 12) return ['Enter a month from 01 to 12.', month];
+    if (y < now.getFullYear() - 120 || y > now.getFullYear()) return ['Enter your birth year, like 1998.', year];
+    if (d < 1 || d > new Date(y, m, 0).getDate()) return ['That day isn’t in that month.', day];
+    if (new Date(y, m - 1, d) > now) return ['Your birthday can’t be in the future.', year];
+    if (!STARTING_GOALS[$('signup-sex').value]) return ['Select your sex.', $('signup-sex')];
+  }
+
+  function accountProblem() {
+    const [username, email, password, verify] = ['username', 'email', 'password', 'verify'].map(part => $('signup-' + part));
+    if (!username.value.trim()) return ['Enter a username.', username];
+    if (accounts.has(username.value.trim().toLowerCase())) return ['That username is taken.', username];
+    if (!email.value.trim()) return ['Enter your email.', email];
+    if (!email.validity.valid) return ['Enter a valid email.', email];
+    if (!password.value) return ['Enter a password.', password];
+    if (password.value.length < 8) return ['Use at least 8 characters.', password];
+    if (!verify.value) return ['Enter your password again.', verify];
+    if (password.value !== verify.value) return ['Passwords don’t match.', verify];
+  }
+
   $('signup-form').addEventListener('submit', e => {
     e.preventDefault();
     const form = e.currentTarget;
+    const about = !$('signup-about').hidden;
+    const problem = about ? aboutProblem() : accountProblem();
+    if (problem) return fail(form, ...problem);
+    if (about) return go('signup-account');
     const name = $('signup-username').value.trim().toLowerCase();
-    const email = $('signup-email');
-    const password = $('signup-password').value;
-    if (!name) return fail(form, 'Enter a username.', $('signup-username'));
-    if (accounts.has(name)) return fail(form, 'That username is taken.', $('signup-username'));
-    if (!email.value || !email.validity.valid) return fail(form, 'Enter a valid email.', email);
-    if (password.length < 8) return fail(form, 'Use at least 8 characters.', $('signup-password'));
-    if (password !== $('signup-verify').value) return fail(form, 'Passwords don’t match.', $('signup-verify'));
-    accounts.set(name, password);
-    enter(form, name);
+    const goal = STARTING_GOALS[$('signup-sex').value];
+    accounts.set(name, $('signup-password').value);
+    enter(form, name, goal);
+  });
+  $('signup-back').addEventListener('click', goBack);
+
+  // Birthday boxes take digits only and pass the cursor along when full.
+  const birthday = [...$('birthday').children];
+  birthday.forEach((field, i) => {
+    field.addEventListener('input', () => {
+      field.value = field.value.replace(/\D/g, '');
+      if (field.value.length === field.maxLength && birthday[i + 1]) birthday[i + 1].focus();
+    });
+    field.addEventListener('keydown', e => {
+      if (e.key === 'Backspace' && !field.value && i) { e.preventDefault(); birthday[i - 1].focus(); }
+    });
+    if (i < 2) field.addEventListener('blur', () => { if (/^[1-9]$/.test(field.value)) field.value = '0' + field.value; });
   });
 
   $('demo-username').textContent = DEMO.username;
@@ -411,7 +470,8 @@
 
   const STEP_MARK = 7000; // the healthy-steps number used on the Daily Steps card
 
-  // The calorie goal: 2,200 until someone changes it. Each new goal is kept on
+  // The calorie goal: set by sex at sign-up (2,200 for the demo account), until
+  // someone changes it. Each new goal is kept on
   // their device with the day it started, as { 'YYYY-MM-DD': goal }, so days
   // before a change keep the goal they had.
   const FIRST_GOAL = 2200;
@@ -428,6 +488,11 @@
       }
     } catch {}
     return goalsInMemory[user] || {};
+  }
+  // A new account's first goal counts for every day, so it gets the earliest date.
+  function startGoal(goal) {
+    goalsInMemory[user] = { '0000-00-00': goal };
+    try { localStorage.setItem('repwrk-goals-' + user, JSON.stringify(goalsInMemory[user])); } catch {}
   }
   function saveGoal(goal) {
     const goals = { ...(goalsInMemory[user] || {}) };
