@@ -411,15 +411,35 @@
 
   const STEP_MARK = 7000; // the healthy-steps number used on the Daily Steps card
 
-  // The calorie goal: 2,200 until someone changes it, then kept on their device.
-  const goalKey = () => 'repwrk-goal-' + user;
-  function calorieGoal() {
-    try { return +localStorage.getItem(goalKey()) || savedGoals[goalKey()] || 2200; } catch { return savedGoals[goalKey()] || 2200; }
+  // The calorie goal: 2,200 until someone changes it. Each new goal is kept on
+  // their device with the day it started, as { 'YYYY-MM-DD': goal }, so days
+  // before a change keep the goal they had.
+  const FIRST_GOAL = 2200;
+  const goalsInMemory = {}; // for browsers that block storage
+  function savedGoals() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('repwrk-goals-' + user));
+      if (saved) return saved;
+      // The first version kept one number without a date: count it from today.
+      const old = +localStorage.getItem('repwrk-goal-' + user);
+      if (old) {
+        saveGoal(old);
+        localStorage.removeItem('repwrk-goal-' + user);
+      }
+    } catch {}
+    return goalsInMemory[user] || {};
   }
-  const savedGoals = {}; // for browsers that block storage
   function saveGoal(goal) {
-    savedGoals[goalKey()] = goal;
-    try { localStorage.setItem(goalKey(), goal); } catch {}
+    const goals = { ...(goalsInMemory[user] || {}) };
+    try { Object.assign(goals, JSON.parse(localStorage.getItem('repwrk-goals-' + user))); } catch {}
+    goals[keyOf(today())] = goal;
+    goalsInMemory[user] = goals;
+    try { localStorage.setItem('repwrk-goals-' + user, JSON.stringify(goals)); } catch {}
+  }
+  function calorieGoal(date = today()) {
+    const goals = savedGoals();
+    const started = Object.keys(goals).filter(day => day <= keyOf(date)).sort().pop();
+    return started ? goals[started] : FIRST_GOAL;
   }
 
   const BMI_RANGES = [['Underweight', 18.5], ['Normal weight', 25], ['Overweight', 30], ['Obesity', Infinity]];
@@ -502,7 +522,7 @@
     }
 
     if (fillTile('calories', calories, calories && whole(calories))) {
-      const goal = calorieGoal();
+      const goal = calorieGoal(date);
       const left = goal - calories;
       $('log-calories-meter').style.width = Math.min(100, calories / goal * 100) + '%';
       $('log-calories-hint').textContent = whole(Math.abs(left)) + (left < 0 ? ' over ' : ' left of ') + whole(goal);
@@ -725,7 +745,7 @@
   // The card at the top: everything eaten on the chosen day, against the goal.
   function showDayCard() {
     const total = addUp(allFoods(logs[keyOf(foodDay)]?.meals));
-    const goal = calorieGoal();
+    const goal = calorieGoal(foodDay);
     const share = Math.min(100, total.calories / goal * 100);
     const isToday = +foodDay === +today();
     $('day-title').textContent = 'DAILY CALORIES' + (isToday ? '' : ' · ' + say(foodDay, { month: 'short', day: 'numeric' }).toUpperCase());
@@ -781,8 +801,9 @@
     }
     saveGoal(goal);
     closeGoal();
-    showDayCard();
-    toast('Your goal is now ' + whole(goal) + ' calories a day.');
+    // A past day keeps its old goal, so show today, where the new one starts.
+    if (foodDay < today()) pickFoodDay(today()); else showDayCard();
+    toast('Your goal is now ' + whole(goal) + ' calories a day, starting today.');
   });
 
   /* ---------- Coaching and Training Notes ---------- */
