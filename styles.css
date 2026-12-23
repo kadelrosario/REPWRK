@@ -461,7 +461,7 @@ dl .current { color: #fff; background: #ff713333; }
 .add-food {
   min-height: calc(var(--screen) - var(--safe-top) - 62px - 20px - 84px - var(--menu-gap));
   margin: 20px clamp(14px, 4.6cqw, 20px) 0; padding: 24px clamp(14px, 4.6cqw, 20px); border-radius: 18px;
-  background: var(--paper); color: #101713; overflow: hidden;
+  background: var(--paper); color: #101713; overflow: hidden; overflow: clip;
 }
 .food-modes { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; margin-bottom: 14px; }
 .food-modes button { height: 44px; padding: 0 4px; background: none; color: #101713; font: 400 clamp(19px, 5.4cqw, 23px)/1.4 var(--display); white-space: nowrap; }
@@ -497,12 +497,17 @@ dl .current { color: #fff; background: #ff713333; }
 .choices button:active { transform: scale(.8); }
 #choices .food { overflow-wrap: anywhere; }
 .mine { display: inline-block; margin-left: 8px; padding: 2px 6px; border-radius: 5px; background: #3f8f5826; color: #256b3c; font-size: 11px; line-height: 14px; vertical-align: 1px; white-space: nowrap; }
-/* Edit and Delete take a row of their own, below the food */
-.choices li:has(.food-tools) { flex-wrap: wrap; padding-bottom: 0; }
-.choices li:has(.food-tools) > div:first-child { flex: 1; }
-.food-tools { order: 1; display: grid; grid-template-columns: 1fr 1fr; flex: 0 0 calc(100% + 20px); margin: 0 -4px 0 -16px; border-top: 1px solid #10171326; }
-.choices .food-tools button { display: flex; align-items: center; justify-content: center; gap: 7px; width: auto; height: 44px; color: #3f4a44; font-size: 14px; }
-.food-tools button + button { border-left: 1px solid #10171326; }
+/* The arrow opens Edit and Delete in a row of their own, below the food */
+.choices li { flex-wrap: wrap; gap: 0; padding: 0 4px 0 16px; }
+.choices li > div:first-child { flex: 1; display: grid; align-content: center; min-height: 60px; padding: 8px 4px 8px 0; }
+.choices .more { width: 44px; color: #4f5a54; }
+.more svg { transition: transform .3s var(--out); }
+.open .more svg { transform: rotate(180deg); }
+.food-tools { order: 1; display: grid; grid-template-rows: 0fr; flex: 0 0 calc(100% + 20px); margin: 0 -4px 0 -16px; visibility: hidden; transition: grid-template-rows .25s var(--out), visibility .25s; }
+.open .food-tools { grid-template-rows: 1fr; visibility: visible; }
+.food-tools > div { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; box-shadow: inset 0 1px #10171326; }
+.choices .food-tools button { display: flex; align-items: center; justify-content: center; gap: 7px; width: auto; height: 46px; color: #3f4a44; font-size: 14px; }
+.food-tools button + button { box-shadow: inset 1px 0 #10171326; }
 .choices .food-tools button:active { transform: none; color: var(--button); }
 .food-tools svg { width: 17px; height: 17px; }
 /* A green strip swipes across the food to show it was recorded */

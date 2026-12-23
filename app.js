@@ -249,7 +249,7 @@
   function enter(form, name, goal) {
     form.reset();
     form.querySelector('.error').textContent = '';
-    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); } // a new account starts without anyone's records
+    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); } // a new account starts without anyone's records
     setUser(name);
     if (goal) startGoal(goal);
     go('home');
@@ -1119,14 +1119,14 @@
     const typed = $('food-query').value.trim();
     const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
     const mine = myFoods().map(asChoice);
-    let foods = [...mine, ...FOOD_CHOICES[foodMeal]]; // people's own foods suit every meal
+    let foods = [...mine, ...readyFoods(foodMeal)]; // people's own foods suit every meal
     if (words.length) {
       const starts = ([name]) => name.toLowerCase().startsWith(words[0]);
-      foods = [...mine, ...Object.values(FOOD_CHOICES).flat()].filter(([name]) => words.every(word => name.toLowerCase().includes(word)));
+      foods = [...mine, ...MEALS.flatMap(readyFoods)].filter(([name]) => words.every(word => name.toLowerCase().includes(word)));
       foods.sort((a, b) => starts(b) - starts(a)); // otherwise keeps the order of the lists
     }
     $('choices').replaceChildren(...foods.map(choiceRow));
-    $('no-match').textContent = foods.length ? '' : `No foods match “${typed}”.`;
+    $('no-match').textContent = foods.length ? '' : typed ? `No foods match “${typed}”.` : 'No foods here. Tap Create Food to add your own.';
     $('food-query-clear').hidden = !$('food-query').value;
   }
   $('food-query').addEventListener('input', showChoices);
@@ -1147,8 +1147,9 @@
       make('div', '',
         make('p', 'food', name, ...(isMine ? [make('span', 'mine', 'My food')] : [])),
         ...(description ? [make('p', 'amounts', description)] : []),
-        make('p', 'amounts', `${whole(calories)} cal per ${amount}`)), plus, done);
-    if (isMine) row.append(foodTools(name));
+        make('p', 'amounts', `${whole(calories)} cal per ${amount}`)));
+    row.dataset.food = name;
+    row.append(...foodTools(name, row), plus, done);
     let timer;
     plus.addEventListener('click', () => {
       const when = +recordDay === +today() ? '' : ' on ' + say(recordDay, { month: 'short', day: 'numeric' });
@@ -1213,6 +1214,37 @@
     myFoodsInMemory[name] = foods;
     try { localStorage.setItem('repwrk-foods-' + name, JSON.stringify(foods)); } catch {}
   }
+  // The foods in foods.js are the same for everyone, so what a person did to them is
+  // kept apart: { its name in foods.js: the edited food, or null once deleted }.
+  const foodEditsInMemory = {};
+  function foodEdits() {
+    try { return JSON.parse(localStorage.getItem('repwrk-food-edits-' + user)) || foodEditsInMemory[user] || {}; } catch {}
+    return foodEditsInMemory[user] || {};
+  }
+  function saveFoodEdits(name, edits) {
+    foodEditsInMemory[name] = edits;
+    try { localStorage.setItem('repwrk-food-edits-' + name, JSON.stringify(edits)); } catch {}
+  }
+  // The ready-made foods of a meal, as this person has them.
+  function readyFoods(meal) {
+    const edits = foodEdits();
+    return FOOD_CHOICES[meal].flatMap(food => {
+      const edit = edits[food[0]];
+      return edit === undefined ? [food] : edit ? [asChoice(edit).slice(0, 7)] : [];
+    });
+  }
+  // Finds a ready-made food by the name it has now: [its name in foods.js, the food].
+  function readyFood(name) {
+    const edits = foodEdits();
+    for (const [original, amount, calories, protein, carbs, fat] of Object.values(FOOD_CHOICES).flat()) {
+      const edit = edits[original];
+      if (edit === null || (edit?.name ?? original) !== name) continue;
+      const [, number, unit] = amount.match(/^([\d./]+)\s*(.*)$/);
+      const [top, bottom = 1] = number.split('/');
+      return [original, edit || { name, description: '', size: top / bottom, unit, qty: 1, facts: { calories, protein, carbs, fat } }];
+    }
+  }
+
   // The same format as the foods in foods.js, plus a description and a mark.
   function asChoice({ name, description, size, unit, qty, facts }) {
     const times = key => Math.round((facts[key] || 0) * qty * 10) / 10;
@@ -1257,7 +1289,7 @@
   function newFoodProblem() {
     const name = $('new-name').value.trim();
     if (!name) return ['Enter a name for your food.', $('new-name')];
-    const taken = [...myFoods().map(food => food.name).filter(other => other !== editing?.name), ...Object.values(FOOD_CHOICES).flat().map(food => food[0])];
+    const taken = [...myFoods().map(food => food.name), ...MEALS.flatMap(readyFoods).map(food => food[0])].filter(other => other !== editing?.name);
     if (taken.some(other => other.toLowerCase() === name.toLowerCase())) return ['There is already a food with this name.', $('new-name')];
     const size = typed('new-size'), unit = $('new-unit').value.trim();
     if (size != null && !(size > 0)) return ['Enter a serving size like 100.', $('new-size')];
@@ -1311,9 +1343,21 @@
   }
   $('create-form').addEventListener('input', () => { clearErrors(); describeServing(); countFacts(); });
 
-  // Edit and Delete, below each of people's own foods. Neither changes what was
-  // already recorded on a day.
-  function foodTools(name) {
+  // Scrolls up or down, never sideways, until a food is clear of the header and the menu.
+  function showRow(row) {
+    const tools = row.querySelector('.food-tools');
+    const unopened = row.classList.contains('open') ? tools.firstChild.scrollHeight - tools.offsetHeight : 0; // may still be opening
+    const { top, bottom: now } = row.getBoundingClientRect();
+    const bottom = now + unopened * fit;
+    const start = $('screen-food').querySelector('header').getBoundingClientRect().bottom + 14;
+    const end = $('menu').getBoundingClientRect().top - 14;
+    const by = top < start ? top - start : bottom > end ? bottom - end : 0;
+    if (by) pageScroller($('screen-food')).scrollBy({ top: by / fit, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
+
+  // Every food has an arrow that opens Edit and Delete below it, one food at a time.
+  // Neither changes what was already recorded on a day.
+  function foodTools(name, row) {
     const edit = make('button', '', $('pencil').content.cloneNode(true), 'Edit');
     const remove = make('button', '', $('trash').content.querySelector('svg').cloneNode(true), 'Delete');
     for (const button of [edit, remove]) button.type = 'button';
@@ -1321,17 +1365,31 @@
     remove.setAttribute('aria-label', `Delete ${name}`);
     edit.addEventListener('click', () => startEditing(name));
     remove.addEventListener('click', () => askDelete(name, `“${name}”`, remove, () => {
-      saveMyFoods(user, myFoods().filter(food => food.name !== name));
+      if (myFoods().some(food => food.name === name)) saveMyFoods(user, myFoods().filter(food => food.name !== name));
+      else saveFoodEdits(user, { ...foodEdits(), [readyFood(name)[0]]: null });
       showChoices();
       $('food-meals').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
-      toast(`${name} is deleted from your foods.`);
+      toast(`${name} is deleted.`);
     }, ' Meals you already recorded will stay.'));
-    return make('div', 'food-tools', edit, remove);
+    const arrow = make('button', 'more', $('arrow').content.cloneNode(true));
+    arrow.type = 'button';
+    arrow.setAttribute('aria-label', `Options for ${name}`);
+    arrow.setAttribute('aria-expanded', 'false');
+    arrow.addEventListener('click', () => {
+      const open = !row.classList.contains('open');
+      for (const other of $('choices').children) {
+        other.classList.toggle('open', open && other === row);
+        other.querySelector('.more').setAttribute('aria-expanded', open && other === row);
+      }
+      // Clear of the menu bar, once it has opened.
+      if (open) { hideToast(); setTimeout(() => showRow(row), 260); }
+    });
+    return [arrow, make('div', 'food-tools', make('div', '', edit, remove))];
   }
 
   // Editing uses the two steps of Create Food, filled in. A new food that was being
   // typed is set aside, and put back afterwards.
-  let editing = null; // { name, draft }
+  let editing = null; // { name, original: its name in foods.js, if it is from there, draft }
   const newFoodFields = () => [...$('create-form').querySelectorAll('input')];
   function labelSteps() {
     $('mode-create').firstChild.textContent = editing ? 'EDIT FOOD' : 'CREATE FOOD';
@@ -1339,9 +1397,10 @@
     $('new-save').textContent = editing ? 'SAVE CHANGES' : 'SAVE';
   }
   function startEditing(name) {
-    const food = myFoods().find(food => food.name === name);
+    const mine = myFoods().find(food => food.name === name);
+    const [original, food] = mine ? [null, mine] : readyFood(name) || [];
     if (!food) return;
-    editing = { name, draft: newFoodFields().map(field => field.value) };
+    editing = { name, original, draft: newFoodFields().map(field => field.value) };
     clearNewFood();
     for (const key of ['name', 'description', 'size', 'unit', 'qty']) $('new-' + key).value = food[key] ?? '';
     for (const [key, value] of Object.entries(food.facts)) $('fact-' + key).value = value;
@@ -1376,10 +1435,13 @@
     };
     newFood = { name: food.name, edited: !!editing };
     // An edited food keeps its place; a new one goes first.
-    const foods = myFoods();
-    const at = editing ? foods.findIndex(other => other.name === editing.name) : -1;
-    if (at < 0) foods.unshift(food); else foods[at] = food;
-    saveMyFoods(user, foods);
+    if (editing?.original) saveFoodEdits(user, { ...foodEdits(), [editing.original]: food });
+    else {
+      const foods = myFoods();
+      const at = editing ? foods.findIndex(other => other.name === editing.name) : -1;
+      if (at < 0) foods.unshift(food); else foods[at] = food;
+      saveMyFoods(user, foods);
+    }
     if (editing) stopEditing(); else clearNewFood();
     openAddFood();
   });
@@ -1390,9 +1452,12 @@
     newFood = null;
     $('food-query').value = '';
     if (!foodMeal) return toast(`${name} is saved. Pick a meal to add it.`);
-    showChoices(); // people's own foods are first
-    const row = $('choices').children[myFoods().findIndex(food => food.name === name)];
-    if (row) { restart(row, 'filled'); row.scrollIntoView({ block: 'nearest' }); }
+    showChoices();
+    const find = () => [...$('choices').children].find(row => row.dataset.food === name);
+    // A food of another meal was found by searching, so search for it again.
+    if (!find()) { $('food-query').value = name; showChoices(); }
+    const row = find();
+    if (row) { restart(row, 'filled'); showRow(row); }
     toast(edited ? `${name} is updated.` : `${name} is saved in your foods.`);
   }
 
