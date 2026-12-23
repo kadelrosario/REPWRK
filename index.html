@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=58">
+<link rel="stylesheet" href="styles.css?v=59">
 </head>
 <body>
 <div class="device" id="device">
@@ -83,7 +83,6 @@
     <header>
       <a class="icon" href="#notifications" aria-label="Notifications"><img class="bell" src="assets/bell.png" alt=""></a>
       <img class="logo" src="assets/logo.png?v=2" alt="REPWRK">
-      <button class="logout" id="logout" type="button">LOG OUT</button>
     </header>
 
     <section class="carousel" aria-label="Today's stats">
@@ -419,6 +418,84 @@
     </section>
   </main>
 
+  <main class="screen" id="screen-account" hidden>
+    <header>
+      <a class="icon" href="#notifications" aria-label="Notifications"><img class="bell" src="assets/bell.png" alt=""></a>
+      <img class="logo" src="assets/logo.png?v=2" alt="REPWRK">
+    </header>
+    <h1 class="notes-page-title">My Account</h1>
+    <div class="account">
+      <section class="me" aria-label="Your profile">
+        <span class="avatar" id="me-initials" aria-hidden="true"></span>
+        <div>
+          <p class="me-name" id="me-name"></p>
+          <p id="me-handle"></p>
+          <p id="me-facts"></p>
+        </div>
+      </section>
+      <section class="my-details" tabindex="-1" id="me-about" aria-labelledby="me-about-title">
+        <div class="details-head">
+          <h2 id="me-about-title">Personal Details</h2>
+          <button class="edit" type="button" aria-label="Edit personal details"></button>
+        </div>
+        <dl></dl>
+        <form novalidate hidden>
+          <label for="me-first">First Name</label>
+          <input id="me-first" autocomplete="given-name" autocapitalize="words" maxlength="50" placeholder="Enter your First Name">
+          <label for="me-last">Last Name</label>
+          <input id="me-last" autocomplete="family-name" autocapitalize="words" maxlength="50" placeholder="Enter your Last Name">
+          <label for="me-month">Birthday</label>
+          <div class="birthday">
+            <input id="me-month" inputmode="numeric" autocomplete="bday-month" maxlength="2" placeholder="MM" aria-label="Birthday month">
+            <input id="me-day" inputmode="numeric" autocomplete="bday-day" maxlength="2" placeholder="DD" aria-label="Birthday day">
+            <input id="me-year" inputmode="numeric" autocomplete="bday-year" maxlength="4" placeholder="YYYY" aria-label="Birthday year">
+          </div>
+          <label for="me-sex">Sex</label>
+          <select id="me-sex" autocomplete="sex">
+            <option value="">Select your sex</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+          <p class="error" role="alert"></p>
+          <div class="details-buttons">
+            <button class="cancel" type="button">Cancel</button>
+            <button class="primary" type="submit">Save Changes</button>
+          </div>
+        </form>
+      </section>
+      <section class="my-details" tabindex="-1" id="me-account" aria-labelledby="me-account-title">
+        <div class="details-head">
+          <h2 id="me-account-title">Account Details</h2>
+          <button class="edit" type="button" aria-label="Edit account details"></button>
+        </div>
+        <dl></dl>
+        <form novalidate hidden>
+          <label for="me-username">Username</label>
+          <input id="me-username" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Enter your username">
+          <label for="me-email">Email</label>
+          <input id="me-email" type="email" autocomplete="email" placeholder="Enter your email">
+          <div class="step" id="me-passwords">
+            <div class="step" id="me-current-box">
+              <label for="me-current">Current Password</label>
+              <input id="me-current" type="password" autocomplete="current-password" placeholder="Only to change your password">
+            </div>
+            <label for="me-password">New Password</label>
+            <input id="me-password" type="password" autocomplete="new-password" placeholder="Leave empty to keep yours">
+            <label for="me-verify">Verify New Password</label>
+            <input id="me-verify" type="password" autocomplete="new-password" placeholder="Verify new password">
+          </div>
+          <p class="details-note" id="me-demo-note">The demo account keeps its username and password, so everyone can log in with it.</p>
+          <p class="error" role="alert"></p>
+          <div class="details-buttons">
+            <button class="cancel" type="button">Cancel</button>
+            <button class="primary" type="submit">Save Changes</button>
+          </div>
+        </form>
+      </section>
+      <button class="logout" id="logout" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.500H4.500v17H10M15.500 7.500L20 12l-4.500 4.500M20 12H9.500"/></svg>Log Out</button>
+    </div>
+  </main>
+
   <main class="screen" id="screen-notifications" hidden>
     <header>
       <button class="icon back" id="notifications-back" type="button" aria-label="Go back">
@@ -459,7 +536,7 @@
   <button type="button" data-menu="calories" aria-label="Calories"><i style="--i: 2"></i></button>
   <button type="button" data-menu="bmi" aria-label="BMI calculator"><i style="--i: 3"></i></button>
   <button type="button" data-menu="weight" aria-label="Weight"><i style="--i: 4"></i></button>
-  <button type="button" data-menu="profile" aria-label="Profile"><i style="--i: 5"></i></button>
+  <button type="button" data-menu="account" aria-label="My Account"><i style="--i: 5"></i></button>
 </nav>
 <!-- Only on the calories page: opens Add Food -->
 <button class="add" type="button" id="add" aria-label="Add food" hidden><svg width="21" height="21" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" aria-hidden="true"><path d="M16 3v26M3 16h26"/></svg></button>
@@ -527,6 +604,6 @@
 <script src="articles.js?v=2"></script>
 <script src="foods.js?v=4"></script>
 <script src="notifications.js?v=1"></script>
-<script src="app.js?v=43"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>

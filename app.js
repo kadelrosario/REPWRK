@@ -112,7 +112,7 @@
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
-    if (user && (!isPrivate || !(article || ['home', 'calories', 'weight', 'bmi', 'notifications', 'training-notes', ...FOOD_PAGES].includes(wanted)))) {
+    if (user && (!isPrivate || !(article || ['home', 'calories', 'weight', 'bmi', 'account', 'notifications', 'training-notes', ...FOOD_PAGES].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
 
@@ -141,6 +141,7 @@
     $('screen-calories').hidden = wanted !== 'calories';
     $('screen-weight').hidden = wanted !== 'weight';
     $('screen-bmi').hidden = wanted !== 'bmi';
+    $('screen-account').hidden = wanted !== 'account';
     const wasFood = !$('screen-food').hidden;
     $('screen-food').hidden = !FOOD_PAGES.includes(wanted);
     if (article) fillArticle(article);
@@ -156,6 +157,7 @@
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
     if (wanted === 'weight') { $('weigh-form').reset(); $('weigh-form').querySelector('.error').textContent = ''; showWeight(true); }
     if (wanted === 'bmi') { fillBmiForm(); showBmi(true); }
+    if (wanted === 'account') showAccount();
     if (!wanted.startsWith('create-food')) stopEditing(); // left without saving
     if (FOOD_PAGES.includes(wanted)) {
       if (!wasFood) { pickRecordDay(today()); $('food-query').value = ''; pickMeal(null); }
@@ -246,7 +248,6 @@
     const button = e.target.closest('button');
     if (!button) return;
     const name = button.dataset.menu;
-    if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
     if (name === 'calendar' && calendar.open && choosing.week) return showStart(true); // back to the chosen month
     calendar.close();
@@ -256,7 +257,7 @@
       pickFoodDay(foodDay);
       return pageScroller($('screen-calories')).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
     }
-    if (name === 'weight' || name === 'bmi') {
+    if (['weight', 'bmi', 'account'].includes(name)) {
       if (location.hash !== '#' + name) return go(name);
       return pageScroller($('screen-' + name)).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
     }
@@ -307,12 +308,14 @@
     $('signup-form').querySelector('.error').textContent = '';
   }
 
-  // The first thing wrong in the first step, as [message, field], or nothing.
-  function aboutProblem() {
-    const [month, day, year] = ['month', 'day', 'year'].map(part => $('signup-' + part));
-    if (!$('signup-first').value.trim()) return ['Enter your first name.', $('signup-first')];
-    if (!$('signup-last').value.trim()) return ['Enter your last name.', $('signup-last')];
-    const missing = [month, day, year].find(field => !field.value);
+  // The first thing wrong in the first step, as [message, field], or nothing. My Account
+  // has the same fields, with 'me' instead of 'signup' in their names.
+  function aboutProblem(form = 'signup') {
+    const field = part => $(form + '-' + part);
+    const [month, day, year] = ['month', 'day', 'year'].map(field);
+    if (!field('first').value.trim()) return ['Enter your first name.', field('first')];
+    if (!field('last').value.trim()) return ['Enter your last name.', field('last')];
+    const missing = [month, day, year].find(box => !box.value);
     if (missing) return ['Enter your full birthday.', missing];
     const [m, d, y] = [+month.value, +day.value, +year.value];
     const now = new Date();
@@ -320,16 +323,23 @@
     if (y < now.getFullYear() - 120 || y > now.getFullYear()) return ['Enter your birth year, like 1998.', year];
     if (d < 1 || d > new Date(y, m, 0).getDate()) return ['That day isn’t in that month.', day];
     if (new Date(y, m - 1, d) > now) return ['Your birthday can’t be in the future.', year];
-    if (!STARTING_GOALS[$('signup-sex').value]) return ['Select your sex.', $('signup-sex')];
+    if (!STARTING_GOALS[field('sex').value]) return ['Select your sex.', field('sex')];
   }
 
   function accountProblem() {
-    const [username, email, password, verify] = ['username', 'email', 'password', 'verify'].map(part => $('signup-' + part));
-    if (!username.value.trim()) return ['Enter a username.', username];
-    if (accounts.has(username.value.trim().toLowerCase())) return ['That username is taken.', username];
+    const password = $('signup-password');
+    return nameProblem('signup') || (password.value ? passwordProblem('signup') : ['Enter a password.', password]);
+  }
+  function nameProblem(form) {
+    const username = $(form + '-username'), email = $(form + '-email');
+    const name = username.value.trim().toLowerCase();
+    if (!name) return ['Enter a username.', username];
+    if (name !== user && accounts.has(name)) return ['That username is taken.', username];
     if (!email.value.trim()) return ['Enter your email.', email];
     if (!email.validity.valid) return ['Enter a valid email.', email];
-    if (!password.value) return ['Enter a password.', password];
+  }
+  function passwordProblem(form) {
+    const password = $(form + '-password'), verify = $(form + '-verify');
     if (password.value.length < 8) return ['Use at least 8 characters.', password];
     if (!verify.value) return ['Enter your password again.', verify];
     if (password.value !== verify.value) return ['Passwords don’t match.', verify];
@@ -345,22 +355,25 @@
     const name = $('signup-username').value.trim().toLowerCase();
     const goal = STARTING_GOALS[$('signup-sex').value];
     accounts.set(name, $('signup-password').value);
+    saveProfile(name, { ...aboutFrom('signup'), email: $('signup-email').value.trim() });
     enter(form, name, goal);
   });
   $('signup-back').addEventListener('click', goBack);
 
   // Birthday boxes take digits only and pass the cursor along when full.
-  const birthday = [...$('birthday').children];
-  birthday.forEach((field, i) => {
-    field.addEventListener('input', () => {
-      field.value = field.value.replace(/\D/g, '');
-      if (field.value.length === field.maxLength && birthday[i + 1]) birthday[i + 1].focus();
+  for (const row of document.querySelectorAll('.birthday')) {
+    const birthday = [...row.children];
+    birthday.forEach((field, i) => {
+      field.addEventListener('input', () => {
+        field.value = field.value.replace(/\D/g, '');
+        if (field.value.length === field.maxLength && birthday[i + 1]) birthday[i + 1].focus();
+      });
+      field.addEventListener('keydown', e => {
+        if (e.key === 'Backspace' && !field.value && i) { e.preventDefault(); birthday[i - 1].focus(); }
+      });
+      if (i < 2) field.addEventListener('blur', () => { if (/^[1-9]$/.test(field.value)) field.value = '0' + field.value; });
     });
-    field.addEventListener('keydown', e => {
-      if (e.key === 'Backspace' && !field.value && i) { e.preventDefault(); birthday[i - 1].focus(); }
-    });
-    if (i < 2) field.addEventListener('blur', () => { if (/^[1-9]$/.test(field.value)) field.value = '0' + field.value; });
-  });
+  }
 
   $('demo-username').textContent = DEMO.username;
   $('demo-password').textContent = DEMO.password;
@@ -1973,6 +1986,135 @@
     if (foodDay < today()) pickFoodDay(today()); else showDayCard();
     toast('Your goal is now ' + whole(goal) + ' calories a day, starting today.');
   });
+
+  /* ---------- My Account ---------- */
+  // The details from the sign-up form, kept on the person's own device like their
+  // records. Passwords are not: they stay in memory, in `accounts`.
+  const DEMO_PROFILE = { first: 'Alex', last: 'Rivera', birthday: '1998-05-14', sex: 'male', email: 'alex@example.com' };
+  const profilesInMemory = {}; // for browsers that block storage
+  function profile() {
+    const start = user === DEMO.username ? DEMO_PROFILE : {};
+    try { return JSON.parse(localStorage.getItem('repwrk-profile-' + user)) || profilesInMemory[user] || start; } catch {}
+    return profilesInMemory[user] || start;
+  }
+  function saveProfile(name, details) {
+    profilesInMemory[name] = details;
+    try { localStorage.setItem('repwrk-profile-' + name, JSON.stringify(details)); } catch {}
+  }
+  const aboutFrom = form => {
+    const [first, last, month, day, year, sex] = ['first', 'last', 'month', 'day', 'year', 'sex'].map(part => $(form + '-' + part).value.trim());
+    return { first, last, birthday: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`, sex };
+  };
+  function ageOn(birthday) {
+    const [y, m, d] = birthday.split('-'), now = today();
+    return now.getFullYear() - y - (now < new Date(now.getFullYear(), m - 1, d) ? 1 : 0);
+  }
+
+  // Everything is kept under the username, so a new one takes it all along.
+  function renameUser(name) {
+    const old = user;
+    for (const memory of [changesInMemory, goalsInMemory, unitsInMemory, heightsInMemory, myFoodsInMemory, foodEditsInMemory, openedInMemory, profilesInMemory]) {
+      delete memory[name];
+      if (old in memory) memory[name] = memory[old];
+      delete memory[old];
+    }
+    try {
+      for (const kind of ['deleted', 'goals', 'goal', 'unit', 'height', 'foods', 'food-edits', 'notices', 'profile']) {
+        const saved = localStorage.getItem(`repwrk-${kind}-${old}`);
+        if (saved == null) localStorage.removeItem(`repwrk-${kind}-${name}`);
+        else localStorage.setItem(`repwrk-${kind}-${name}`, saved);
+        localStorage.removeItem(`repwrk-${kind}-${old}`);
+      }
+    } catch {}
+    if (accounts.has(old)) accounts.set(name, accounts.get(old));
+    accounts.delete(old);
+    setUser(name);
+  }
+
+  function showAccount() {
+    const { first = '', last = '', birthday, sex, email } = profile();
+    const sexName = sex && sex[0].toUpperCase() + sex.slice(1);
+    const rows = (card, list) => $(card).querySelector('dl').replaceChildren(...list.map(([name, value]) =>
+      make('div', '', make('dt', '', name), make('dd', value ? '' : 'missing', value || 'Not added yet'))));
+    $('me-initials').textContent = ([first, last].map(name => [...name][0] || '').join('') || user[0]).toUpperCase();
+    $('me-name').textContent = [first, last].join(' ').trim() || user;
+    $('me-handle').textContent = '@' + user;
+    $('me-facts').textContent = [sexName, birthday && ageOn(birthday) + ' years old'].filter(Boolean).join(' · ');
+    rows('me-about', [['First Name', first], ['Last Name', last], ['Birthday', birthday && say(dateOf(birthday), { month: 'long', day: 'numeric', year: 'numeric' })], ['Sex', sexName]]);
+    rows('me-account', [['Username', user], ['Email', email], ['Password', '••••••••']]);
+    for (const card of ['me-about', 'me-account']) editDetails(card, false);
+  }
+  // Swaps a card between its details and the form to change them.
+  function editDetails(card, on) {
+    const form = $(card).querySelector('form');
+    form.hidden = !on;
+    $(card).querySelector('dl').hidden = $(card).querySelector('.edit').hidden = on;
+    form.reset();
+    form.querySelector('.error').textContent = '';
+  }
+  const fillDetails = {
+    'me-about'() {
+      const { first = '', last = '', birthday = '--', sex = '' } = profile();
+      const [year, month, day] = birthday.split('-');
+      for (const [part, value] of Object.entries({ first, last, month, day, year, sex })) $('me-' + part).value = value;
+    },
+    'me-account'() {
+      const isDemo = user === DEMO.username;
+      $('me-username').value = user;
+      $('me-email').value = profile().email || '';
+      $('me-username').readOnly = $('me-passwords').hidden = isDemo;
+      $('me-demo-note').hidden = !isDemo;
+      $('me-current-box').hidden = !accounts.has(user); // forgotten after a refresh, so it can't be checked
+    },
+  };
+  const checkDetails = {
+    'me-about': () => aboutProblem('me'),
+    'me-account'() {
+      const problem = nameProblem('me');
+      if (problem || !['current', 'password', 'verify'].some(part => $('me-' + part).value)) return problem;
+      if (accounts.has(user) && accounts.get(user) !== $('me-current').value) return ['Your current password isn’t right.', $('me-current')];
+      return $('me-password').value ? passwordProblem('me') : ['Enter a new password.', $('me-password')];
+    },
+  };
+  const saveDetails = {
+    'me-about'() {
+      const before = profile(), now = { ...before, ...aboutFrom('me') };
+      saveProfile(user, now);
+      // The starting calorie goal follows the sex, unless the person chose their own.
+      if (now.sex !== before.sex && calorieGoal() === STARTING_GOALS[before.sex]) saveGoal(STARTING_GOALS[now.sex]);
+    },
+    'me-account'() {
+      saveProfile(user, { ...profile(), email: $('me-email').value.trim() });
+      if (user === DEMO.username) return;
+      if ($('me-password').value) accounts.set(user, $('me-password').value);
+      const name = $('me-username').value.trim().toLowerCase();
+      if (name !== user) renameUser(name);
+    },
+  };
+  for (const card of ['me-about', 'me-account']) {
+    const form = $(card).querySelector('form'), edit = $(card).querySelector('.edit');
+    edit.append($('pencil').content.cloneNode(true), 'Edit');
+    edit.addEventListener('click', () => { hideToast(); editDetails(card, true); fillDetails[card](); });
+    form.querySelector('.cancel').addEventListener('click', () => { editDetails(card, false); $(card).focus({ preventScroll: true }); });
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const problem = checkDetails[card]();
+      if (problem) return fail(form, ...problem);
+      const other = card === 'me-about' ? 'me-account' : 'me-about';
+      const otherOpen = !$(other).querySelector('form').hidden;
+      saveDetails[card]();
+      if (!otherOpen) showAccount();
+      else { // keeps what is being typed in the other card
+        const typed = [...$(other).querySelectorAll('input, select')].map(field => [field, field.value]);
+        showAccount();
+        editDetails(other, true);
+        fillDetails[other]();
+        for (const [field, value] of typed) field.value = value;
+      }
+      $(card).focus({ preventScroll: true });
+      toast('Your details are saved.');
+    });
+  }
 
   /* ---------- Notifications ---------- */
   // Which ones were opened is remembered on the person's device. The bell has a red dot
