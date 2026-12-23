@@ -110,12 +110,17 @@
     $('menu').hidden = !isPrivate;
     hideToast();
     openRecord(false);
-    for (const button of document.querySelectorAll('[data-menu]')) {
-      if (button.dataset.menu === wanted) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
-    }
+    markMenu(wanted);
     if (wanted === 'home' && afterHome) setTimeout(afterHome);
     afterHome = null;
+  }
+
+  // Colours the menu icon of the page that is open.
+  function markMenu(name) {
+    for (const button of document.querySelectorAll('[data-menu]')) {
+      if (button.dataset.menu === name) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
   }
 
   // Going to the Add Food page swipes the whole page away to the left, and
@@ -182,6 +187,7 @@
   $('scrim').addEventListener('click', () => openRecord(false));
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || !recordOpen()) return;
+    e.preventDefault(); // so Escape closes only this, not the calendar under it
     openRecord(false);
     $('add').focus();
   });
@@ -192,10 +198,12 @@
     const { menu: name, record } = button.dataset;
     if (name === 'add') { hideToast(); return openRecord(!recordOpen()); }
     openRecord(false);
-    if (record === 'food calories') { hideToast(); return go('record-food'); }
+    if (record === 'food calories') { hideToast(); calendar.close(); return go('record-food'); }
     if (record) return toast(`Recording ${record} is coming soon.`);
     if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
+    if (name === 'calendar' && calendar.open && choosing.week) return showStart(true); // back to the chosen month
+    calendar.close();
     if (name === 'calories') { // the tracker has its own page, and opens on today
       foodDay = today();
       if (location.hash !== '#calories') return go('calories');
@@ -1265,7 +1273,7 @@
 
   // Who the calendar is choosing for: the date it opens on, what to do with the new
   // date, the button to return to, and which days get a dot.
-  const forWeek = () => ({ date: picked, pick: pickDate, back: $('menu').querySelector('[data-menu=calendar]'), marked: log => log });
+  const forWeek = () => ({ week: true, date: picked, pick: pickDate, back: $('menu').querySelector('[data-menu=calendar]'), marked: log => log });
   let choosing = forWeek();
   let behind = null;
 
@@ -1331,29 +1339,30 @@
     if (calendar.open) return;
     choosing = target;
     buildCalendar();
-    // Inside the phone frame the calendar has to stay under the status bar,
-    // so it opens in place there and the page behind it is switched off.
-    if (framed.matches) {
-      calendar.show();
-      behind = document.querySelector('.screen:not([hidden])');
-      behind.inert = true;
-    } else calendar.showModal();
-    // A week can reach just past the three years, so fall back to this month.
+    // It covers the page but not the menu bar, so the page behind it is switched off.
+    behind = document.querySelector('.screen:not([hidden])');
+    behind.inert = true;
+    calendar.show();
+    if (choosing.week) markMenu('calendar');
+    showStart();
+    markYear();
+  }
+  // Scrolls to the chosen date's month. A week can reach just past the three years,
+  // so then it falls back to this month.
+  function showStart(smooth) {
     const inRange = Math.abs(choosing.date.getFullYear() - today().getFullYear()) <= 1;
     const start = inRange ? choosing.date : today();
-    scrollToMonth(start.getFullYear(), start.getMonth());
-    markYear();
+    scrollToMonth(start.getFullYear(), start.getMonth(), smooth);
   }
   calendar.addEventListener('close', () => {
     if (behind) behind.inert = false;
     behind = null;
+    markMenu(location.hash.slice(1));
     choosing.back.focus({ preventScroll: true });
   });
-  calendar.addEventListener('keydown', e => { if (e.key === 'Escape') calendar.close(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) calendar.close(); });
   framed.addEventListener('change', () => calendar.close());
-  $('calendar-close').addEventListener('click', () => calendar.close());
   $('calendar-today').addEventListener('click', () => choose(today()));
-  calendar.addEventListener('click', e => { if (e.target === calendar) calendar.close(); });
   addEventListener('hashchange', () => calendar.close());
 
   show();

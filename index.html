@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
 <div class="device" id="device">
@@ -302,20 +302,17 @@
     <p class="empty">No notifications yet</p>
   </main>
 
-  <dialog id="calendar" aria-labelledby="calendar-title">
-    <div class="calendar-head">
-      <h2 id="calendar-title">Calendar</h2>
-      <button class="today" id="calendar-today" type="button">TODAY</button>
-      <button class="close" id="calendar-close" type="button" aria-label="Close calendar">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
-      </button>
-    </div>
-    <div class="years" id="years" role="group" aria-label="Choose a year"></div>
-    <div class="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thur</span><span>Fri</span><span>Sat</span></div>
-    <div class="months" id="months"></div>
-  </dialog>
-
 </div>
+<!-- The calendar: a full page under the menu bar -->
+<dialog id="calendar" aria-labelledby="calendar-title">
+  <div class="calendar-head">
+    <h2 id="calendar-title">Calendar</h2>
+    <button class="today" id="calendar-today" type="button">TODAY</button>
+  </div>
+  <div class="years" id="years" role="group" aria-label="Choose a year"></div>
+  <div class="weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thur</span><span>Fri</span><span>Sat</span></div>
+  <div class="months" id="months"></div>
+</dialog>
 <!-- The menu bar: outside .phone so it can stay fixed while the page scrolls -->
 <p class="toast" id="toast" role="status"></p>
 <div class="scrim" id="scrim"></div>
@@ -360,6 +357,6 @@
 </div>
 <script src="articles.js?v=2"></script>
 <script src="foods.js?v=4"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
