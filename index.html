@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=37">
+<link rel="stylesheet" href="styles.css?v=38">
 </head>
 <body>
 <div class="device" id="device">
@@ -262,7 +262,13 @@
         <button type="button" data-meal="dinner">DINNER</button>
       </div>
       <p class="pick-meal" id="pick-meal">Where do you want to record it?<br>Pick a meal first.</p>
+      <div class="food-search" id="food-search" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg>
+        <input id="food-query" type="text" inputmode="search" enterkeyhint="search" placeholder="Search for a food" aria-label="Search for a food" aria-controls="choices" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="40">
+        <button type="button" id="food-query-clear" aria-label="Clear search" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      </div>
       <ul class="choices" id="choices" hidden></ul>
+      <p class="no-match" id="no-match" role="status"></p>
       <p class="spoken" id="food-added" role="status"></p>
     </section>
   </main>
@@ -353,6 +359,6 @@
 </div>
 <script src="articles.js?v=2"></script>
 <script src="foods.js?v=3"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>

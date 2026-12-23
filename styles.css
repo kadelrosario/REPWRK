@@ -472,7 +472,19 @@ dl .current { color: #fff; background: #ff713333; }
 .add-food .meal-tabs button { color: #d05f1c; box-shadow: inset 0 0 0 1px var(--button); }
 .add-food .meal-tabs [aria-pressed=true] { color: #fff; box-shadow: none; }
 .pick-meal { margin-top: 56px; color: #4f5a54; text-align: center; font-size: 16px; line-height: 1.5; }
-.choices { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.food-search { position: relative; margin-top: 12px; }
+.food-search[hidden] { display: none; }
+.food-search > svg { position: absolute; left: 14px; top: 13px; color: #4f5a54; pointer-events: none; }
+.food-search input {
+  width: 100%; height: 46px; margin: 0; padding: 0 46px 0 43px; border: 1px solid #101713a6; border-radius: 10px;
+  background: #fff; color: #101713; font: 16px/1 var(--body); box-shadow: none;
+}
+.food-search input::placeholder { color: #5f6a64; opacity: 1; }
+.food-search input:focus { outline: 2px solid var(--button); outline-offset: -1px; border-color: transparent; }
+.food-search button { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: none; color: #4f5a54; }
+.food-search button[hidden] { display: none; }
+.no-match { color: #4f5a54; text-align: center; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.choices { display: grid; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
 .choices li {
   position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 62px;
   padding: 8px 4px 8px 16px; border: 1px solid #101713a6; border-radius: 10px; overflow: hidden;

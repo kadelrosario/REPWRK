@@ -100,7 +100,7 @@
     }
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
-    if (wanted === 'record-food') { pickRecordDay(today()); pickMeal(null); }
+    if (wanted === 'record-food') { pickRecordDay(today()); $('food-query').value = ''; pickMeal(null); }
 
     scroller = document.querySelector('.screen:not([hidden])');
     pageScroller(scroller).scrollTop = place.top;
@@ -131,7 +131,9 @@
     if (!swipe) return show();
     root.classList.remove('to-left', 'to-right');
     root.classList.add('moving', toFood ? 'to-left' : 'to-right');
-    const move = document.startViewTransition(show);
+    let shown = false;
+    const move = document.startViewTransition(() => { shown = true; show(); });
+    setTimeout(() => { if (!shown) move.skipTransition(); }, 250); // a slow device goes straight to the page
     move.ready.catch(() => {}); // skipped when another page is opened meanwhile
     latestMove = move;
     move.finished.finally(() => { if (latestMove === move) root.classList.remove('moving', 'to-left', 'to-right'); });
@@ -1059,16 +1061,40 @@
     foodMeal = name;
     for (const tab of $('food-meals').children) tab.setAttribute('aria-pressed', tab.dataset.meal === name);
     $('pick-meal').hidden = !!name;
-    $('choices').hidden = !name;
+    $('choices').hidden = $('food-search').hidden = !name;
+    $('no-match').textContent = '';
     $('food-added').textContent = '';
     if (!name || from === to) return;
-    $('choices').replaceChildren(...FOOD_CHOICES[name].map(choiceRow));
+    showChoices();
     // The foods swipe in from the side of the meal that was tapped.
     if (calm.matches || !$('choices').animate) return;
     [...$('choices').children].forEach((row, i) => row.animate(
       [{ transform: `translateX(${to > from ? 110 : -110}%)` }, { transform: 'none' }],
       { duration: 420, delay: Math.min(i, 6) * 35, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' }));
   }
+
+  // The foods for the chosen meal or, once something is typed, every food whose name
+  // has all the typed words. Names that start with the first word come first.
+  function showChoices() {
+    const typed = $('food-query').value.trim();
+    const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
+    let foods = FOOD_CHOICES[foodMeal];
+    if (words.length) {
+      const starts = ([name]) => name.toLowerCase().startsWith(words[0]);
+      foods = Object.values(FOOD_CHOICES).flat().filter(([name]) => words.every(word => name.toLowerCase().includes(word)));
+      foods.sort((a, b) => starts(b) - starts(a)); // otherwise keeps the order of the lists
+    }
+    $('choices').replaceChildren(...foods.map(choiceRow));
+    $('no-match').textContent = foods.length ? '' : `No foods match “${typed}”.`;
+    $('food-query-clear').hidden = !$('food-query').value;
+  }
+  $('food-query').addEventListener('input', showChoices);
+  $('food-query').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); }); // puts the keyboard away
+  $('food-query-clear').addEventListener('click', () => {
+    $('food-query').value = '';
+    showChoices();
+    $('food-query').focus();
+  });
 
   function choiceRow(food) {
     const [name, amount, calories] = food;
