@@ -494,6 +494,20 @@
   // calories are the sum of its foods. The past days below are already recorded, for
   // the mockup. They have fixed dates, so they never move onto a new day.
   const PAST_DAYS = { // steps, weight, bmi
+    // Weight three times a week and BMI on Mondays, so 90 days has more to show than 30.
+    '2026-09-14': [, 75.4, 24.5], '2026-09-16': [, 75.6], '2026-09-18': [, 75.2],
+    '2026-09-21': [, 75.0, 24.4], '2026-09-23': [, 75.1], '2026-09-25': [, 74.8],
+    '2026-09-28': [, 74.5, 24.2], '2026-09-30': [, 74.7], '2026-10-02': [, 74.3],
+    '2026-10-05': [, 74.2, 24.1], '2026-10-07': [, 73.9], '2026-10-09': [, 74.1],
+    '2026-10-12': [, 73.8, 24.0], '2026-10-14': [, 73.5], '2026-10-16': [, 73.6],
+    '2026-10-19': [, 73.3, 23.8], '2026-10-21': [, 73.0], '2026-10-23': [, 73.2],
+    '2026-10-26': [, 72.9, 23.7], '2026-10-28': [, 72.7], '2026-10-30': [, 72.8],
+    '2026-11-02': [, 72.5, 23.6], '2026-11-04': [, 72.3], '2026-11-06': [, 72.4],
+    '2026-11-09': [, 72.4, 23.5], '2026-11-11': [, 72.1], '2026-11-13': [, 71.8],
+    '2026-11-16': [, 72.0, 23.4], '2026-11-18': [, 71.7], '2026-11-20': [, 71.5],
+    '2026-11-23': [, 71.6, 23.3], '2026-11-25': [, 71.3], '2026-11-27': [, 71.0],
+    '2026-11-30': [, 71.2, 23.2], '2026-12-02': [, 70.9], '2026-12-04': [, 70.6],
+    '2026-12-07': [, 70.7, 23.0], '2026-12-09': [, 70.4], '2026-12-11': [, 70.2],
     '2026-12-13': [8940, 70.1],
     '2026-12-14': [11306, 70.1],
     '2026-12-15': [7482, 70.0],
@@ -1300,7 +1314,9 @@
       const end = plotted[plotted.length - 1];
       add('circle', { class: 'day end', cx: end.x, cy: end.y, r: 5 });
       // The newest record is written on the chart, on the side the line does not come from.
-      const under = plotted.length > 1 && plotted[plotted.length - 2].y < end.y && end.y + 24 < box.bottom;
+      // It is about 50 wide, so every record that near counts, not only the one before.
+      const near = plotted.filter((p, i) => p !== end && (i === plotted.length - 2 || p.x > end.x - 50));
+      const under = near.reduce((sum, p) => sum + p.y - end.y, 0) < 0 && end.y + 18 < box.bottom;
       add('text', { class: 'value', x: Math.min(end.x + 10, width - 6), y: under ? end.y + 23 : end.y - 13, 'text-anchor': span ? 'end' : 'middle' }, text(last.value));
       add('line', { class: 'cross', y1: box.top, y2: box.bottom, x1: 0, x2: 0, visibility: 'hidden' });
       add('circle', { class: 'day here', r: 6, visibility: 'hidden' });
