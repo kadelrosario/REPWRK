@@ -32,6 +32,7 @@
       if (name) sessionStorage.setItem(KEY, name);
       else sessionStorage.removeItem(KEY);
     } catch {}
+    editing = null;
     clearNewFood();
     loadLogs();
   }
@@ -112,6 +113,7 @@
     }
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
+    if (!wanted.startsWith('create-food')) stopEditing(); // left without saving
     if (FOOD_PAGES.includes(wanted)) {
       if (!wasFood) { pickRecordDay(today()); $('food-query').value = ''; pickMeal(null); }
       showFoodPanel(wanted, wasFood);
@@ -521,10 +523,11 @@
     Object.assign(log, eaten({ ...log.meals, [meal]: [...(log.meals?.[meal] || []), food] }));
   }
   // Takes one food out of a meal. Without its last food, the day has no calories.
-  function dropFood(key, meal, name) {
+  // The amount and calories tell apart a food recorded before and after an edit.
+  function dropFood(key, meal, name, amount, calories) {
     const log = logs[key];
     const foods = log?.meals?.[meal] || [];
-    const at = foods.findIndex(food => food[0] === name);
+    const at = foods.findIndex(food => food[0] === name && (amount == null || (food[1] === amount && food[2] === calories)));
     if (at < 0) return;
     const meals = { ...log.meals, [meal]: foods.filter((_, i) => i !== at) };
     if (allFoods(meals).length) Object.assign(log, eaten(meals));
@@ -680,6 +683,8 @@
     return true;
   }
 
+  const PAGE = 4; // blocks shown at once in This Week
+
   function showLog(date) {
     const log = logs[keyOf(date)];
     const tiles = $('log-tiles');
@@ -717,44 +722,40 @@
     }
 
     const shown = [...tiles.children].filter(tile => !tile.hidden);
-    const many = shown.length > 2;
-    tiles.classList.toggle('many', many);
-    if (many) tiles.tabIndex = 0; else tiles.removeAttribute('tabindex');
+    const pages = Math.ceil(shown.length / PAGE);
+    shown.forEach((tile, i) => {
+      const page = Math.floor(i / PAGE), spot = i % PAGE;
+      tile.style.gridArea = `${spot < 2 ? 1 : 2} / ${page * 2 + spot % 2 + 1}`;
+      tile.classList.toggle('page-start', !spot);
+    });
+    tiles.style.setProperty('--pages', pages);
+    tiles.classList.toggle('many', pages > 1);
+    if (pages > 1) tiles.tabIndex = 0; else tiles.removeAttribute('tabindex');
     stopGlide();
     tiles.scrollLeft = 0;
-    buildLogDots(many ? shown : []);
+    buildLogDots(pages, shown.length);
     if (weight != null) drawTrend(recent.map(k => logs[k].weight));
   }
 
-  // One dot per tile, so people can see there are more and tap to reach them.
-  function buildLogDots(shown) {
-    const tiles = $('log-tiles');
-    $('log-dots').hidden = !shown.length;
-    $('log-dots').replaceChildren(...shown.map((tile, i) => {
+  // One dot per page of four, so people can see there are more and tap to reach them.
+  function buildLogDots(pages, total) {
+    $('log-dots').hidden = pages < 2;
+    $('log-dots').replaceChildren(...Array.from({ length: pages < 2 ? 0 : pages }, (_, i) => {
       const dot = document.createElement('button');
       dot.type = 'button';
-      dot.setAttribute('aria-label', 'Show ' + tile.querySelector('dt').textContent.trim());
+      dot.setAttribute('aria-label', `Show records ${i * PAGE + 1} to ${Math.min(total, (i + 1) * PAGE)}`);
       dot.addEventListener('click', () => glideTo(tileStops()[i]));
       return dot;
     }));
-    placeStops();
     markLogDot();
   }
 
-  // Where the tiles come to rest: one evenly spaced stop per dot.
+  // Where the pages come to rest: one evenly spaced stop per dot.
   function tileStops() {
     const tiles = $('log-tiles');
     const last = $('log-dots').children.length - 1;
     const end = tiles.scrollWidth - tiles.clientWidth;
     return Array.from({ length: last + 1 }, (_, i) => end * i / last);
-  }
-
-  // Gives the browser's own snapping the same stops, for finger swipes.
-  function placeStops() {
-    const shown = [...$('log-tiles').children].filter(tile => !tile.hidden);
-    tileStops().forEach((stop, i) => {
-      shown[i].style.scrollMarginLeft = shown[i].offsetLeft - shown[0].offsetLeft - stop + parseFloat(getComputedStyle($('log-tiles')).paddingLeft) + 'px';
-    });
   }
 
   let glide = 0;
@@ -804,10 +805,10 @@
   }
   const dayOf = date => say(date, { weekday: 'long', month: 'long', day: 'numeric' });
 
-  function askDelete(title, text, button, remove) {
+  function askDelete(title, text, button, remove, note = '') {
     asking = { button, remove };
     $('confirm-title').textContent = `Delete ${title}?`;
-    $('confirm-text').textContent = text + ' will be permanently deleted. This can’t be undone.';
+    $('confirm-text').textContent = text + ' will be permanently deleted. This can’t be undone.' + note;
     hideToast();
     $('confirm').classList.add('open');
     document.querySelector('.phone').inert = $('menu').inert = true;
@@ -845,9 +846,9 @@
         change(date, name);
         cards[active]?.querySelectorAll('[data-to]').forEach(count);
         showLog(picked);
-        // Stay about where the deleted tile was.
+        // Stay on the page the deleted tile was on.
         const stops = tileStops();
-        if (stops.length > 1) $('log-tiles').scrollLeft = stops[Math.min(place, stops.length - 1)];
+        if (stops.length > 1) $('log-tiles').scrollLeft = stops[Math.min(Math.floor(place / PAGE), stops.length - 1)];
         days[picked.getDay()].focus({ preventScroll: true });
       });
     });
@@ -884,7 +885,6 @@
   }
   addEventListener('resize', () => {
     const log = logs[keyOf(picked)];
-    if (log) placeStops();
     if (log && log.weight != null) drawTrend(weighIns(picked).map(k => logs[k].weight));
   });
   pickDate(picked);
@@ -1020,7 +1020,7 @@
     button.addEventListener('click', () => {
       const date = foodDay, from = meal;
       askDelete(name, `${whole(calories)} calories from ${from} on ${dayOf(date)}`, button, () => {
-        change(date, [from, name]);
+        change(date, [from, name, amount, calories]);
         showDayCard();
         showMeal();
         $('meal-tabs').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
@@ -1148,6 +1148,7 @@
         make('p', 'food', name, ...(isMine ? [make('span', 'mine', 'My food')] : [])),
         ...(description ? [make('p', 'amounts', description)] : []),
         make('p', 'amounts', `${whole(calories)} cal per ${amount}`)), plus, done);
+    if (isMine) row.append(foodTools(name));
     let timer;
     plus.addEventListener('click', () => {
       const when = +recordDay === +today() ? '' : ' on ' + say(recordDay, { month: 'short', day: 'numeric' });
@@ -1256,7 +1257,7 @@
   function newFoodProblem() {
     const name = $('new-name').value.trim();
     if (!name) return ['Enter a name for your food.', $('new-name')];
-    const taken = [...myFoods().map(food => food.name), ...Object.values(FOOD_CHOICES).flat().map(food => food[0])];
+    const taken = [...myFoods().map(food => food.name).filter(other => other !== editing?.name), ...Object.values(FOOD_CHOICES).flat().map(food => food[0])];
     if (taken.some(other => other.toLowerCase() === name.toLowerCase())) return ['There is already a food with this name.', $('new-name')];
     const size = typed('new-size'), unit = $('new-unit').value.trim();
     if (size != null && !(size > 0)) return ['Enter a serving size like 100.', $('new-size')];
@@ -1310,7 +1311,55 @@
   }
   $('create-form').addEventListener('input', () => { clearErrors(); describeServing(); countFacts(); });
 
-  let newFood = null; // just saved, to point out on Add Food
+  // Edit and Delete, below each of people's own foods. Neither changes what was
+  // already recorded on a day.
+  function foodTools(name) {
+    const edit = make('button', '', $('pencil').content.cloneNode(true), 'Edit');
+    const remove = make('button', '', $('trash').content.querySelector('svg').cloneNode(true), 'Delete');
+    for (const button of [edit, remove]) button.type = 'button';
+    edit.setAttribute('aria-label', `Edit ${name}`);
+    remove.setAttribute('aria-label', `Delete ${name}`);
+    edit.addEventListener('click', () => startEditing(name));
+    remove.addEventListener('click', () => askDelete(name, `“${name}”`, remove, () => {
+      saveMyFoods(user, myFoods().filter(food => food.name !== name));
+      showChoices();
+      $('food-meals').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      toast(`${name} is deleted from your foods.`);
+    }, ' Meals you already recorded will stay.'));
+    return make('div', 'food-tools', edit, remove);
+  }
+
+  // Editing uses the two steps of Create Food, filled in. A new food that was being
+  // typed is set aside, and put back afterwards.
+  let editing = null; // { name, draft }
+  const newFoodFields = () => [...$('create-form').querySelectorAll('input')];
+  function labelSteps() {
+    $('mode-create').firstChild.textContent = editing ? 'EDIT FOOD' : 'CREATE FOOD';
+    $('new-title').textContent = editing ? 'Edit your Food' : 'Create your Food';
+    $('new-save').textContent = editing ? 'SAVE CHANGES' : 'SAVE';
+  }
+  function startEditing(name) {
+    const food = myFoods().find(food => food.name === name);
+    if (!food) return;
+    editing = { name, draft: newFoodFields().map(field => field.value) };
+    clearNewFood();
+    for (const key of ['name', 'description', 'size', 'unit', 'qty']) $('new-' + key).value = food[key] ?? '';
+    for (const [key, value] of Object.entries(food.facts)) $('fact-' + key).value = value;
+    countFacts();
+    labelSteps();
+    go('create-food');
+  }
+  function stopEditing() {
+    if (!editing) return;
+    const { draft } = editing;
+    editing = null;
+    clearNewFood();
+    newFoodFields().forEach((field, i) => { field.value = draft[i]; });
+    countFacts();
+    labelSteps();
+  }
+
+  let newFood = null; // { name, edited }: just saved, to point out on Add Food
   $('create-form').addEventListener('submit', e => {
     e.preventDefault();
     clearErrors();
@@ -1321,24 +1370,30 @@
     if (first) return go('create-food-facts');
     const facts = {};
     for (const [key] of ALL_FACTS) if (typed('fact-' + key) != null) facts[key] = typed('fact-' + key);
-    newFood = $('new-name').value.trim();
-    saveMyFoods(user, [{
-      name: newFood, description: $('new-description').value.trim(),
+    const food = {
+      name: $('new-name').value.trim(), description: $('new-description').value.trim(),
       size: typed('new-size'), unit: $('new-unit').value.trim(), qty: typed('new-qty'), facts,
-    }, ...myFoods()]);
-    clearNewFood();
+    };
+    newFood = { name: food.name, edited: !!editing };
+    // An edited food keeps its place; a new one goes first.
+    const foods = myFoods();
+    const at = editing ? foods.findIndex(other => other.name === editing.name) : -1;
+    if (at < 0) foods.unshift(food); else foods[at] = food;
+    saveMyFoods(user, foods);
+    if (editing) stopEditing(); else clearNewFood();
     openAddFood();
   });
 
   function announceNewFood() {
     if (!newFood) return;
-    const name = newFood;
+    const { name, edited } = newFood;
     newFood = null;
     $('food-query').value = '';
     if (!foodMeal) return toast(`${name} is saved. Pick a meal to add it.`);
-    showChoices(); // the new food is first
-    restart($('choices').firstChild, 'filled');
-    toast(`${name} is saved in your foods.`);
+    showChoices(); // people's own foods are first
+    const row = $('choices').children[myFoods().findIndex(food => food.name === name)];
+    if (row) { restart(row, 'filled'); row.scrollIntoView({ block: 'nearest' }); }
+    toast(edited ? `${name} is updated.` : `${name} is saved in your foods.`);
   }
 
   // Changing the goal happens right on the card, in place of the button.
