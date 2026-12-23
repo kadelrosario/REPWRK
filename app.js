@@ -38,9 +38,9 @@
   }
 
   /* ---------- Loading screen ---------- */
-  // Covers the app for about four seconds, so the design can be seen. The next page
+  // Covers the app for about two and a half seconds, so the design can be seen. The next page
   // opens just before it fades out, so that page's own animations are not missed.
-  const LOADING = 3400;
+  const LOADING = 1950;
   function load(open) {
     const loader = $('loader');
     const covered = !loader.hidden; // when the app opens it is already there
