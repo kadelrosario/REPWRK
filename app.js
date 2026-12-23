@@ -1142,15 +1142,29 @@
   };
   const ROWS = 8;
   // Adds both sections to a page. `records` gives every day with a record, oldest first,
-  // as [{ key, value }, ...]; `number`, `text` and `difference` say how to show them.
-  function tracker(screen, { name, records, number, text, difference }) {
+  // as [{ key, value }, ...]; `number`, `text` and `difference` say how to show them, and
+  // `refresh` fills the page again after a record is deleted.
+  function tracker(screen, { name, records, number, text, difference, refresh }) {
     screen.append($('tracker').content.cloneNode(true));
     const [periods, list, more, hint, pageDots, note, chart, svg, tip] = ['periods', 'weigh-list', 'swipe-more', 'swipe-hint', 'page-dots', 'progress-note', 'chart', 'chart-svg', 'chart-tip']
       .map(part => screen.querySelector('.' + part));
+    const title = name[0].toUpperCase() + name.slice(1) + ' History';
+    screen.querySelector('.weigh-history h2').textContent = title;
+    list.setAttribute('aria-label', title);
 
     // The records of the chosen period, newest first, each with what changed since the
     // time before. Eight fit on a page; the older ones are a swipe away.
     let period = 'week';
+    function deleteButton(key, value) {
+      const day = dayOf(dateOf(key)), what = `${name} of ${text(value)}`;
+      const button = trashButton(`${what}, ${day}`);
+      button.addEventListener('click', () => askDelete(name, `Your ${what} from ${day}`, button, () => {
+        change(dateOf(key), name.toLowerCase());
+        refresh();
+        periods.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      }));
+      return button;
+    }
     function showHistory(fromStart) {
       const [first, words, last = today()] = PERIODS[period]();
       for (const button of periods.children) button.setAttribute('aria-pressed', button.dataset.period === period);
@@ -1162,7 +1176,7 @@
         const label = make('span', 'change ' + way, way ? change.slice(1) : change);
         if (way) label.prepend(make('span', 'spoken', way === 'up' ? 'Up ' : 'Down '), way === 'up' ? '▲ ' : '▼ ');
         return make('li', '', make('span', 'when', key === keyOf(today()) ? 'Today' : say(dateOf(key), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })),
-          make('b', '', text(value)), label);
+          make('b', '', text(value)), label, deleteButton(key, value));
       }).filter(Boolean).reverse();
       const at = list.scrollLeft;
       const pages = Array.from({ length: Math.ceil(rows.length / ROWS) }, (_, i) => make('ol', '', ...rows.slice(i * ROWS, (i + 1) * ROWS)));
@@ -1199,7 +1213,7 @@
     {
       let hold = null, settle;
       list.addEventListener('pointerdown', e => {
-        if (e.pointerType !== 'mouse' || e.button || hint.disabled) return;
+        if (e.pointerType !== 'mouse' || e.button || hint.disabled || e.target.closest('button')) return;
         clearTimeout(settle);
         hold = { x: e.clientX, left: list.scrollLeft, page: pageOf(list) };
         list.setPointerCapture(e.pointerId);
@@ -1323,7 +1337,7 @@
 
   /* ---------- Weight ---------- */
   const weightTracker = tracker($('screen-weight'), {
-    name: 'weight', number: inUnit, text: weightText, difference: weightChange,
+    name: 'weight', number: inUnit, text: weightText, difference: weightChange, refresh: () => showWeight(),
     records: () => weights().map(({ key, kg }) => ({ key, value: kg })),
   });
   function showWeight(opening) {
@@ -1368,7 +1382,7 @@
   const bmis = () => Object.keys(logs).filter(key => key <= keyOf(today()) && logs[key].bmi != null).sort()
     .map(key => ({ key, value: logs[key].bmi }));
   const bmiTracker = tracker($('screen-bmi'), {
-    name: 'BMI', records: bmis, number: bmi => bmi, text: bmi => bmi.toFixed(1),
+    name: 'BMI', records: bmis, number: bmi => bmi, text: bmi => bmi.toFixed(1), refresh: () => showBmi(),
     difference(from, to) {
       const amount = Math.abs(to - from).toFixed(1);
       return amount === '0.0' ? 'No change' : (to < from ? '−' : '+') + amount;
