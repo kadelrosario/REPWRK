@@ -41,29 +41,35 @@
   // Covers the app for two to three seconds, so the design can be seen. It goes through
   // plain dark, so the logo never lies over a page: the page fades out, the logo and
   // bar play and fade out, and only then does the next page open and fade in.
-  function load(open) {
+  // `quick` leaves out the logo and bar: just a short fade from page to page.
+  let loading = false;
+  function load(open, quick) {
+    if (loading) return; // a second tap
+    loading = true;
     const loader = $('loader');
     const wait = loader.hidden ? 300 : 0; // to cover a page; when the app opens it already does
     document.activeElement?.blur(); // puts the keyboard away
     document.querySelector('.phone').inert = $('menu').inert = true;
     loader.style.setProperty('--wait', wait + 'ms');
+    loader.classList.toggle('empty', !!quick);
     if (wait) {
       loader.classList.add('away');
       loader.hidden = false;
       loader.offsetWidth; // so that it fades in
       loader.classList.remove('away');
     }
-    loader.classList.add('play');
+    if (!quick) loader.classList.add('play');
     // The next page's fonts, so its text does not change as it appears.
     for (const font of ['400 16px Anton', '400 16px Inter', '600 16px Inter']) document.fonts?.load(font).catch(() => {});
     const then = (ms, step) => new Promise(done => setTimeout(() => { step(); done(); }, ms));
-    then(wait + 1900, () => loader.classList.add('empty'))
-      .then(() => then(220, () => {
+    then(quick ? wait : wait + 1900, () => loader.classList.add('empty'))
+      .then(() => then(quick ? 20 : 220, () => {
         open();
         document.querySelector('.phone').inert = $('menu').inert = false;
       }))
       .then(() => then(60, () => loader.classList.add('away')))
       .then(() => then(500, () => {
+        loading = false;
         loader.hidden = true;
         loader.classList.remove('play', 'empty', 'away');
       }));
@@ -377,7 +383,12 @@
     hintTimer = setTimeout(() => { $('demo-hint').textContent = 'Tap to fill in the fields'; }, 4000);
   });
 
-  $('logout').addEventListener('click', () => { setUser(null); go('login'); });
+  $('logout').addEventListener('click', () => load(() => {
+    setUser(null);
+    go('login');
+    restart($('screen-auth'), 'arrive');
+    setTimeout(() => $('screen-auth').classList.remove('arrive'), 900); // only this once
+  }, true));
 
   /* ---------- Cards ---------- */
   const track = $('track');
