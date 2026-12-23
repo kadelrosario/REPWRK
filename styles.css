@@ -460,9 +460,8 @@ dl .current { color: #fff; background: #ff713333; }
 .add-food {
   min-height: calc(var(--screen) - var(--safe-top) - 62px - 20px - 84px - var(--menu-gap));
   margin: 20px clamp(14px, 4.6cqw, 20px) 0; padding: 24px clamp(14px, 4.6cqw, 20px); border-radius: 18px;
-  background: var(--paper); color: #101713; overflow: hidden; animation: slide-in .45s var(--out) both;
+  background: var(--paper); color: #101713; overflow: hidden;
 }
-@keyframes slide-in { from { transform: translateX(100%); } }
 .food-modes { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-items: center; margin-bottom: 14px; }
 .food-modes h1, .food-modes button { font: 400 clamp(19px, 5.4cqw, 23px)/1.4 var(--display); white-space: nowrap; }
 .food-modes h1 { color: #3f8f58; box-shadow: 0 2px #3f8f58; }
@@ -555,6 +554,33 @@ dialog::backdrop { background: #000a; }
 @keyframes ring { 20%, 60% { transform: rotate(16deg); } 40%, 80% { transform: rotate(-16deg); } }
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 @keyframes filled { from { background: #ffc4a6; box-shadow: 0 0 0 3px var(--orange); } }
+
+/* The page swipe to and from Add Food (see app.js). The menu bar stays in place. */
+.moving .menu { view-transition-name: menu; }
+.moving .record, .moving .record button, .moving .scrim { transition: none !important; }
+.still .carousel, .still .week, .still .coaching, .still .day-card, .still .article { animation: none; }
+.moving::view-transition-group(*) { animation-duration: .45s; }
+.moving::view-transition-old(root), .moving::view-transition-new(root),
+.moving::view-transition-old(page), .moving::view-transition-new(page) {
+  animation: .45s cubic-bezier(.32, .72, 0, 1) both; mix-blend-mode: normal;
+}
+.to-left::view-transition-old(root), .to-left::view-transition-old(page) { animation-name: leave-left; }
+.to-left::view-transition-new(root), .to-left::view-transition-new(page) { animation-name: enter-right; }
+.to-right::view-transition-old(root), .to-right::view-transition-old(page) { animation-name: leave-right; }
+.to-right::view-transition-new(root), .to-right::view-transition-new(page) { animation-name: enter-left; }
+@keyframes leave-left { to { transform: translateX(-100%); } }
+@keyframes enter-right { from { transform: translateX(100%); } }
+@keyframes leave-right { to { transform: translateX(100%); } }
+@keyframes enter-left { from { transform: translateX(-100%); } }
+/* On computers only the screen inside the phone moves, not the phone itself */
+@media (min-width: 500px) and (min-height: 500px) {
+  .moving .phone { view-transition-name: page; }
+  .moving .hardware { view-transition-name: hardware; }
+  /* The colours fill the gaps between the two pages' round corners */
+  .moving::view-transition-group(page) { overflow: clip; border-radius: 56px; background: linear-gradient(var(--paper) 100px, var(--card) 100px); }
+  .moving::view-transition-old(root) { display: none; }
+  .moving::view-transition-new(root) { animation: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

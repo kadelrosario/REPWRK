@@ -117,7 +117,26 @@
     if (wanted === 'home' && afterHome) setTimeout(afterHome);
     afterHome = null;
   }
-  addEventListener('hashchange', show);
+
+  // Going to the Add Food page swipes the whole page away to the left, and
+  // leaving it swipes back. The browser takes a picture of both pages for this;
+  // browsers that cannot do that just change the page.
+  let swipedBack = false; // an iPhone's own edge swipe has already moved the page
+  addEventListener('popstate', e => { swipedBack = !!e.hasUAVisualTransition; });
+  addEventListener('hashchange', () => {
+    const root = document.documentElement;
+    const toFood = location.hash === '#record-food', fromFood = !$('screen-food').hidden;
+    const swipe = user && toFood !== fromFood && !swipedBack && !calm.matches && !!document.startViewTransition;
+    document.querySelector('.phone').classList.toggle('still', !!swipe);
+    if (!swipe) return show();
+    root.classList.remove('to-left', 'to-right');
+    root.classList.add('moving', toFood ? 'to-left' : 'to-right');
+    const move = document.startViewTransition(show);
+    move.ready.catch(() => {}); // skipped when another page is opened meanwhile
+    latestMove = move;
+    move.finished.finally(() => { if (latestMove === move) root.classList.remove('moving', 'to-left', 'to-right'); });
+  });
+  let latestMove = null;
 
   /* ---------- Menu bar ---------- */
   let afterHome = null; // what a menu button does once the homepage is showing
