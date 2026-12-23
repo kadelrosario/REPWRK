@@ -425,25 +425,26 @@
   // "No logged activities", and each day only shows what was recorded: steps,
   // weight, bmi and calories are all optional. The big cards at the top read
   // today's entry from here too, so both places always show the same numbers.
-  // These are sample entries until people can record their own.
-  // Calories are never typed in here: they are the sum of that day's meals.
+  // Steps, weight and BMI are sample entries until people can record their own.
+  // Food is never a sample: every day starts empty at midnight on the person's own
+  // clock, and its calories are the sum of the foods they add.
   const logs = {};
   function addUp(foods) {
     const total = i => foods.reduce((sum, food) => sum + food[i], 0);
     return { calories: total(2), protein: total(3), carbs: total(4), fat: total(5) };
   }
   const allFoods = meals => Object.values(meals || {}).flat();
-  const eaten = meals => meals ? { meals, calories: addUp(allFoods(meals)).calories } : {};
+  const eaten = meals => ({ meals, calories: addUp(allFoods(meals)).calories });
   function loadLogs() {
     for (const key of Object.keys(logs)) delete logs[key];
     [
       [8940, 70.1], [11306, 70.1], [7482, 70.0], [12075, 69.8, 22.7], [9618, 69.7], [13254, 69.6], [6891, 69.5],
-      null, [17213, 69.3, 22.5, SAMPLE_MEALS.monday],
+      null, [17213, 69.3, 22.5],
     ].forEach((entry, i) => {
       const date = addDays(sundayOf(today()), i - 7);
-      if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2], ...eaten(entry[3]) };
+      if (entry && date < today()) logs[keyOf(date)] = { steps: entry[0], weight: entry[1], bmi: entry[2] };
     });
-    logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5, ...eaten(SAMPLE_MEALS.today) };
+    logs[keyOf(today())] = { steps: 12652, weight: 68.5, bmi: 22.5 };
     for (const [key, changes] of Object.entries(savedChanges())) changes.forEach(what => applyChange(key, what));
   }
 
@@ -492,7 +493,7 @@
     const foods = log?.meals?.[meal] || [];
     const at = foods.findIndex(food => food[0] === name);
     if (at < 0) return;
-    const meals = { ...log.meals, [meal]: foods.filter((_, i) => i !== at) }; // a copy: the samples are shared
+    const meals = { ...log.meals, [meal]: foods.filter((_, i) => i !== at) };
     if (allFoods(meals).length) Object.assign(log, eaten(meals));
     else dropRecord(key, 'calories');
   }
