@@ -834,77 +834,66 @@
   setInterval(keepTime, 1000); // also catches midnight while the app is open
   keepTime();
 
-  // Swipe right for the week before, left for the week after. Swiping on the
-  // tiles never changes the week: it moves through that day's records.
-  function swipeWeeks(week, body, turn) {
-    let swipe = null;
-    let swiped = false;
-
-    function slideFrom(from) {
+  // The arrows beside the title go to the week before or after, on the same weekday.
+  function weekArrows(week, body, turn) {
+    for (const arrow of week.querySelectorAll('.turn')) arrow.addEventListener('click', () => {
+      const by = +arrow.dataset.turn;
+      turn(by);
       if (calm.matches || !body.animate) return;
       body.animate(
-        [{ transform: `translateX(${from}px)` }, { transform: 'none' }],
-        { duration: 180, easing: 'ease-out' });
-    }
+        [{ transform: `translateX(${Math.sign(by) * 40}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 260, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+    });
+  }
+  weekArrows($('week'), $('week-body'), n => pickDate(addDays(picked, n)));
 
-    week.addEventListener('pointerdown', e => {
-      swiped = false;
-      if (!e.isPrimary || e.button || e.target.closest('.foods')) return; // foods have their own swipe
-      const tiles = e.target.closest('.tiles');
-      if (tiles && e.pointerType !== 'mouse') return; // fingers scroll the tiles natively
-      if (tiles) stopGlide();
-      swipe = { x: e.clientX, y: e.clientY, dx: 0, on: false, tiles, left: tiles && tiles.scrollLeft, trail: [] };
+  // Fingers scroll the record tiles natively; this lets a mouse drag them too.
+  {
+    const tiles = $('log-tiles');
+    let hold = null;
+    let dragged = false;
+    tiles.addEventListener('pointerdown', e => {
+      dragged = false;
+      if (!e.isPrimary || e.button || e.pointerType !== 'mouse') return;
+      stopGlide();
+      hold = { x: e.clientX, left: tiles.scrollLeft, on: false, trail: [] };
     });
-    week.addEventListener('pointermove', e => {
-      if (!swipe || !e.isPrimary) return;
-      swipe.dx = (e.clientX - swipe.x) / fit;
-      if (!swipe.on) {
-        if (Math.abs(swipe.dx) < 10 || Math.abs(swipe.dx) < Math.abs(e.clientY - swipe.y)) return;
-        swipe.on = swiped = true;
-        week.setPointerCapture(e.pointerId);
+    tiles.addEventListener('pointermove', e => {
+      if (!hold || !e.isPrimary) return;
+      const dx = (e.clientX - hold.x) / fit;
+      if (!hold.on) {
+        if (Math.abs(dx) < 10) return;
+        hold.on = dragged = true;
+        tiles.setPointerCapture(e.pointerId);
       }
-      if (swipe.tiles) {
-        swipe.tiles.classList.add('gliding');
-        swipe.tiles.scrollLeft = swipe.left - swipe.dx;
-        swipe.trail = [...swipe.trail.filter(p => e.timeStamp - p.at < 100), { x: e.clientX, at: e.timeStamp }];
-        return;
-      }
-      body.style.transform = `translateX(${swipe.dx}px)`;
+      tiles.classList.add('gliding');
+      tiles.scrollLeft = hold.left - dx;
+      hold.trail = [...hold.trail.filter(p => e.timeStamp - p.at < 100), { x: e.clientX, at: e.timeStamp }];
     });
-    function endSwipe(e) {
-      if (!swipe) return;
-      const { dx, on, tiles, trail } = swipe;
-      swipe = null;
-      if (tiles) {
-        if (!$('log-dots').children.length) return stopGlide();
-        // Speed over the last moment of the drag, then on to the stop it was heading for.
-        const recent = trail.filter(p => e.timeStamp - p.at < 100);
-        const speed = recent.length > 1 ? (recent[0].x - e.clientX) / fit / Math.max(16, e.timeStamp - recent[0].at) : 0;
-        const heading = tiles.scrollLeft + speed * 160;
-        const stop = tileStops().reduce((best, s) => Math.abs(s - heading) < Math.abs(best - heading) ? s : best);
-        return glideTo(stop, speed);
-      }
-      if (!on) return;
-      body.style.transform = '';
-      if (e.type === 'pointercancel' || Math.abs(dx) < 50) return slideFrom(dx);
-      const side = Math.sign(dx) * week.clientWidth;
-      turn(dx < 0 ? 7 : -7);
-      slideFrom(-side);
-    }
-    week.addEventListener('pointerup', endSwipe);
-    week.addEventListener('pointercancel', endSwipe);
-    // Letting go of a swipe on top of a day or the calendar button is not a tap.
-    week.addEventListener('click', e => {
-      if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; }
+    const release = e => {
+      if (!hold) return;
+      const { on, trail } = hold;
+      hold = null;
+      if (!on || !$('log-dots').children.length) return stopGlide();
+      // Speed over the last moment of the drag, then on to the stop it was heading for.
+      const recent = trail.filter(p => e.timeStamp - p.at < 100);
+      const speed = recent.length > 1 ? (recent[0].x - e.clientX) / fit / Math.max(16, e.timeStamp - recent[0].at) : 0;
+      const heading = tiles.scrollLeft + speed * 160;
+      glideTo(tileStops().reduce((best, s) => Math.abs(s - heading) < Math.abs(best - heading) ? s : best), speed);
+    };
+    tiles.addEventListener('pointerup', release);
+    tiles.addEventListener('pointercancel', release);
+    // Letting go of a drag on top of a trash can is not a tap.
+    tiles.addEventListener('click', e => {
+      if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; }
     }, true);
   }
-  swipeWeeks($('week'), $('week-body'), n => pickDate(addDays(picked, n)));
 
   /* ---------- Calorie Tracker ---------- */
   let foodDay = today();
   let meal = 'breakfast';
   const foodDays = buildDays($('food-days'), i => pickFoodDay(addDays(sundayOf(foodDay), i)));
-  swipeWeeks($('food-week'), $('food-body'), n => pickFoodDay(addDays(foodDay, n)));
+  weekArrows($('food-week'), $('food-body'), n => pickFoodDay(addDays(foodDay, n)));
 
   function pickFoodDay(date) {
     foodDay = date;
@@ -1197,10 +1186,9 @@
     scrollToMonth(start.getFullYear(), start.getMonth());
     markYear();
   }
-  $('open-calendar').addEventListener('click', openCalendar);
   calendar.addEventListener('close', () => {
     $('screen-home').inert = false;
-    $('open-calendar').focus({ preventScroll: true });
+    $('menu').querySelector('[data-menu=calendar]').focus({ preventScroll: true });
   });
   calendar.addEventListener('keydown', e => { if (e.key === 'Escape') calendar.close(); });
   framed.addEventListener('change', () => calendar.close());
