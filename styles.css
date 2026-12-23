@@ -257,7 +257,7 @@ dl .current { color: #fff; background: #ff713333; }
 /* ---------- Menu bar ---------- */
 .menu {
   position: fixed; z-index: 10; left: 50%; bottom: var(--menu-gap); width: min(100% - 24px, 420px); height: 60px;
-  display: grid; grid-template-columns: repeat(3, 1fr) 60px repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(3, 1fr) 76px repeat(3, 1fr);
   padding: 0 6px; border-radius: 22px; background: var(--card); color: var(--paper); transform: translateX(-50%);
   box-shadow: 0 0 0 1px #ffffff1f, 0 8px 24px #000a;
   -webkit-tap-highlight-color: transparent;
@@ -266,12 +266,12 @@ dl .current { color: #fff; background: #ff713333; }
 .menu button:active { transform: scale(.88); }
 /* The icons are one picture used as a stencil, so they can take any colour */
 .menu i {
-  width: 29px; height: 29px; background: currentColor; transition: background .25s;
+  width: 23px; height: 23px; background: currentColor; transition: background .25s;
   -webkit-mask: url("assets/menu.png") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
   mask: url("assets/menu.png") calc(var(--i) * 20%) 0 / 600% 100% no-repeat;
 }
 .menu [aria-current] { color: var(--orange); }
-.menu .add { width: 60px; border-radius: 50%; background: var(--button); }
+.menu .add { width: 60px; justify-self: center; border-radius: 50%; background: var(--button); }
 .device:has(dialog[open]) .menu { visibility: hidden; }
 .toast {
   position: fixed; z-index: 10; left: 50%; bottom: calc(var(--menu-gap) + 72px); width: min(100% - 24px, 420px);
