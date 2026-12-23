@@ -61,7 +61,7 @@ page('REPWRK at a glance', '''<div class="split wide"><div class="text">
 <div><dt>Product</dt><dd>Mobile fitness tracker, web prototype</dd></div>
 <div><dt>Timeline</dt><dd>December 22 to 23, 2026</dd></div>
 <div><dt>Work covered</dt><dd>Visual design, user flows, interaction, copy, prototype, testing</dd></div>
-<div><dt>Tools</dt><dd>Figma, HTML, CSS, JavaScript, GitHub Pages, and Claude Code to build the prototype</dd></div>
+<div><dt>Tools</dt><dd>Figma, HTML, CSS, JavaScript and GitHub Pages</dd></div>
 <div><dt>Platform</dt><dd>Any phone browser. Computers show it inside a phone frame</dd></div>
 <div><dt>Status</dt><dd>Working prototype, live online</dd></div></dl></div></div>''')
 page('The short version', cards(
