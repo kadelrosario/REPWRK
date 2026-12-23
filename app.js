@@ -99,6 +99,7 @@
 
     $('menu').hidden = !isPrivate;
     hideToast();
+    openRecord(false);
     const home = document.querySelector('[data-menu=home]');
     if (wanted === 'home') home.setAttribute('aria-current', 'page'); else home.removeAttribute('aria-current');
     if (wanted === 'home' && afterHome) setTimeout(afterHome);
@@ -139,10 +140,27 @@
     training() { scrollHome(document.querySelector('#screen-home .notes')); },
     weight() { scrollHome(); scrollToCard(3); },
   };
+  // The plus button's pop-up. It closes on a second tap, a tap outside, or Escape.
+  function openRecord(open) {
+    $('add').setAttribute('aria-expanded', open);
+    $('record').classList.toggle('open', open);
+    $('scrim').classList.toggle('open', open);
+  }
+  const recordOpen = () => $('record').classList.contains('open');
+  $('scrim').addEventListener('click', () => openRecord(false));
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !recordOpen()) return;
+    openRecord(false);
+    $('add').focus();
+  });
+
   $('menu').addEventListener('click', e => {
-    const name = e.target.closest('button')?.dataset.menu;
-    if (!name) return;
-    if (name === 'add') return toast('Adding records is coming soon.');
+    const button = e.target.closest('button');
+    if (!button) return;
+    const { menu: name, record } = button.dataset;
+    if (name === 'add') { hideToast(); return openRecord(!recordOpen()); }
+    openRecord(false);
+    if (record) return toast(`Recording ${record} is coming soon.`);
     if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
     if (location.hash === '#home') return menu[name]();

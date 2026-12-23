@@ -63,6 +63,7 @@ a { color: inherit; text-decoration: none; }
 
   .hardware { display: block; position: absolute; inset: 12px; z-index: 20; color: #101713; pointer-events: none; }
   .hardware > * { position: absolute; }
+  .device .scrim { position: absolute; inset: 12px; border-radius: 56px; }
   .device .menu, .device .toast { position: absolute; width: 370px; }
   .clock { left: 32px; top: 19px; width: 76px; text-align: center; font: 600 17px/22px -apple-system, "Segoe UI", var(--body); }
   .island { left: 50%; top: 12px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
@@ -272,6 +273,35 @@ dl .current { color: #fff; background: #ff713333; }
 }
 .menu [aria-current] { color: var(--orange); }
 .menu .add { width: 60px; justify-self: center; border-radius: 50%; background: var(--button); }
+
+/* The plus button's pop-up: it grows out of the button, which turns into a cross */
+.menu .add svg { transition: transform .4s var(--spring); }
+.menu .add[aria-expanded=true] svg { transform: rotate(135deg); }
+.record {
+  position: absolute; left: 50%; bottom: calc(100% + 13px); width: 236px; margin-left: -118px;
+  display: grid; gap: 12px; padding: 18px; border-radius: 22px; background: var(--paper);
+  box-shadow: 0 12px 32px #0009; transform-origin: 50% calc(100% + 13px);
+  visibility: hidden; opacity: 0; transform: scale(.2);
+  transition: transform .2s ease-in, opacity .2s ease-in, visibility 0s .2s;
+}
+.record::after {
+  content: ""; position: absolute; left: 50%; top: calc(100% - 1px); margin-left: -15px;
+  border: 15px solid transparent; border-top-color: var(--paper); border-bottom: 0;
+}
+.record.open { visibility: visible; opacity: 1; transform: none; transition: transform .45s var(--spring), opacity .15s; }
+.menu .record button {
+  height: 46px; border-radius: 10px; background: var(--button); color: #fff; font: 17px/1 var(--display);
+  opacity: 0; transform: translateY(16px); transition: transform .2s, opacity .2s;
+}
+/* The buttons follow one after another, starting with the one nearest the plus */
+.menu .record.open button { opacity: 1; transform: none; transition: transform .4s var(--delay, 0s) var(--spring), opacity .2s var(--delay, 0s); }
+.menu .record.open button:nth-child(3) { --delay: .08s; }
+.menu .record.open button:nth-child(2) { --delay: .14s; }
+.menu .record.open button:nth-child(1) { --delay: .2s; }
+.menu .record.open button:active { transform: scale(.95); transition: transform .1s; }
+.scrim { position: fixed; inset: 0; z-index: 9; background: #0008; opacity: 0; visibility: hidden; touch-action: none; transition: opacity .2s, visibility 0s .2s; }
+.scrim.open { opacity: 1; visibility: visible; transition: opacity .25s; }
+
 .device:has(dialog[open]) .menu { visibility: hidden; }
 .toast {
   position: fixed; z-index: 10; left: 50%; bottom: calc(var(--menu-gap) + 72px); width: min(100% - 24px, 420px);
