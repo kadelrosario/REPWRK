@@ -40,20 +40,50 @@
     else location.hash = name;
   }
 
+  // Every page visited gets a number, kept in the browser's history. It tells the
+  // back button whether there is a page to return to, and `places` remembers how
+  // far down (and along the articles) each one was.
+  history.scrollRestoration = 'manual';
+  const places = {};
+  let visit = history.state?.visit ?? -1;
+  let scroller = null;
+  const pageScroller = screen => framed.matches ? screen : document.scrollingElement;
+
+  function keepPlace() {
+    if (!scroller) return;
+    places[visit] = { top: pageScroller(scroller).scrollTop, left: scroller.querySelector('.note-cards')?.scrollLeft || 0 };
+  }
+
+  function goBack() {
+    if (visit > 0) history.back();
+    else { history.replaceState(history.state, '', '#home'); show(); }
+  }
+
   function show() {
+    keepPlace(); // the page being left is still on screen here
     const wanted = location.hash.slice(1);
+    const article = wanted.startsWith('notes/') && ARTICLES.find(a => 'notes/' + a.id === wanted);
     const isPrivate = !['login', 'signup'].includes(wanted);
 
     // The guard: no session means no homepage, and the reverse.
-    if (!user && isPrivate) return history.replaceState(null, '', '#login'), show();
-    if (user && (!isPrivate || !['home', 'notifications'].includes(wanted))) {
-      return history.replaceState(null, '', '#home'), show();
+    if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
+    if (user && (!isPrivate || !(article || ['home', 'notifications'].includes(wanted)))) {
+      return history.replaceState(history.state, '', '#home'), show();
     }
 
-    $('screen-home').scrollTop = 0;
+    // A page without a number is new; one with a number was reached by going back.
+    if (history.state?.visit == null) {
+      visit++;
+      delete places[visit];
+      history.replaceState({ visit }, '');
+    } else visit = history.state.visit;
+    const place = places[visit] || { top: 0, left: 0 };
+
     $('screen-auth').hidden = isPrivate;
     $('screen-home').hidden = wanted !== 'home';
     $('screen-notifications').hidden = wanted !== 'notifications';
+    $('screen-article').hidden = !article;
+    if (article) fillArticle(article);
     $('login-form').hidden = wanted !== 'login';
     $('signup-form').hidden = wanted !== 'signup';
     for (const tab of document.querySelectorAll('[data-tab]')) {
@@ -61,6 +91,11 @@
       if (tab.dataset.tab === wanted) tab.setAttribute('aria-current', 'page');
     }
     if (wanted === 'home') { openCards(); pickDate(picked); }
+
+    scroller = document.querySelector('.screen:not([hidden])');
+    pageScroller(scroller).scrollTop = place.top;
+    const cards = scroller.querySelector('.note-cards');
+    if (cards) cards.scrollLeft = place.left;
   }
   addEventListener('hashchange', show);
 
@@ -557,6 +592,86 @@
   week.addEventListener('click', e => {
     if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; }
   }, true);
+
+  /* ---------- Coaching and Training Notes ---------- */
+  $('coaching-start').addEventListener('click', () => {
+    $('coaching-note').textContent = 'Coaching sign-up is coming soon.';
+  });
+
+  function make(tag, className, ...children) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    el.append(...children);
+    return el;
+  }
+
+  const tagList = article => make('div', 'tags', ...article.tags.map(name =>
+    make('span', 'tag ' + name.toLowerCase().replace(' ', '-'), name)));
+  const dateline = article => make('p', 'dateline', `${article.minutes} min | ${article.date}`);
+
+  function noteCard(article) {
+    const card = make('a', 'note-card');
+    const photo = make('img');
+    card.href = '#notes/' + article.id;
+    card.draggable = photo.draggable = false;
+    photo.src = `assets/notes/${article.id}.jpg`;
+    photo.alt = '';
+    card.append(photo, tagList(article), dateline(article), make('h3', '', article.title));
+    return card;
+  }
+
+  function fillArticle(article) {
+    $('article-title').textContent = article.title;
+    $('article-meta').replaceChildren(tagList(article), dateline(article));
+    $('article-text').replaceChildren(...article.text.map(words => make('p', '', words)));
+    // The other articles, with the ones on the same topic first.
+    const alike = other => other.tags.some(tag => article.tags.includes(tag));
+    const others = ARTICLES.filter(other => other !== article);
+    $('related-cards').replaceChildren(...others.filter(alike).concat(others.filter(o => !alike(o))).map(noteCard));
+  }
+
+  $('note-cards').replaceChildren(...ARTICLES.map(noteCard));
+  $('article-back').addEventListener('click', goBack);
+
+  // Fingers scroll the articles natively; this adds click-and-drag for a mouse.
+  for (const row of document.querySelectorAll('.note-cards')) {
+    let hold = null, dragged = false, settle;
+    row.addEventListener('pointerdown', e => {
+      dragged = false;
+      if (e.pointerType !== 'mouse' || e.button) return;
+      clearTimeout(settle);
+      hold = { x: e.clientX, left: row.scrollLeft };
+    });
+    row.addEventListener('pointermove', e => {
+      if (!hold) return;
+      const dx = (e.clientX - hold.x) / fit;
+      if (!dragged) {
+        if (Math.abs(dx) < 6) return;
+        dragged = true;
+        row.setPointerCapture(e.pointerId);
+        row.classList.add('dragging');
+      }
+      row.scrollLeft = hold.left - dx;
+    });
+    const release = e => {
+      if (!hold) return;
+      const dx = (e.clientX - hold.x) / fit;
+      const from = hold.left;
+      hold = null;
+      if (!dragged) return;
+      // On to the next card in the direction of the drag, however short it was.
+      const step = row.children[1].offsetLeft - row.children[0].offsetLeft;
+      const to = (dx < 0 ? Math.ceil : Math.floor)((from - dx) / step - Math.sign(-dx) * .15) * step;
+      row.scrollTo({ left: to, behavior: calm.matches ? 'auto' : 'smooth' });
+      settle = setTimeout(() => row.classList.remove('dragging'), 500);
+    };
+    row.addEventListener('pointerup', release);
+    row.addEventListener('pointercancel', release);
+    // Letting go of a drag on top of a card does not open it.
+    row.addEventListener('click', e => {
+      if (dragged) { e.preventDefault(); dragged = false; }
+    }, true);
+  }
 
   /* ---------- Calendar: last year, this year and next year ---------- */
   const calendar = $('calendar');

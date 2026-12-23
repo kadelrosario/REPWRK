@@ -30,7 +30,7 @@ a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
 
 /* Sizes use cqw (1% of the phone's width) so the app fills any screen */
-.phone { position: relative; min-height: var(--screen); container-type: inline-size; background: var(--bg); overflow: hidden; }
+.phone { position: relative; min-height: var(--screen); container-type: inline-size; background: var(--bg); overflow: hidden; overflow: clip; }
 .hardware { display: none; }
 
 /* Phones held sideways: a plain column */
@@ -56,7 +56,7 @@ a { color: inherit; text-decoration: none; }
   .phone { height: 874px; margin: 0; border-radius: 56px; }
   .screen { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: var(--safe-bottom); }
   .screen::-webkit-scrollbar { display: none; }
-  #screen-home { padding-bottom: 0; } /* the space under This Week already clears the home line */
+  #screen-home { padding-bottom: 0; } /* the space under Training Notes already clears the home line */
   .phone header { position: sticky; top: 0; z-index: 5; }
   .phone .auth { padding-top: calc(var(--safe-top) + 32px); }
 
@@ -190,7 +190,7 @@ dl .current { color: #fff; background: #ff713333; }
 
 /* ---------- This week ---------- */
 .week {
-  margin: 20px clamp(16px, 5.5cqw, 24px) calc(28px + var(--safe-bottom));
+  margin: 20px clamp(16px, 5.5cqw, 24px) 0;
   border-radius: 22px; background: var(--paper); color: #101713; overflow: hidden;
   animation: rise .7s .12s var(--out) both;
 }
@@ -251,6 +251,60 @@ dl .current { color: #fff; background: #ff713333; }
 .log .fresh .tile, .nothing.fresh { animation: rise-in .45s var(--out) both; }
 .log .fresh .tile + .tile { animation-delay: .08s; }
 .fresh .meter i { animation: grow 1s .1s var(--out) both; }
+
+/* ---------- Coaching ---------- */
+.coaching {
+  margin: 28px clamp(16px, 5.5cqw, 24px) 0; padding: 26px clamp(18px, 7cqw, 32px) 28px;
+  border-radius: 22px; background: var(--card); text-align: center; animation: rise .7s .2s var(--out) both;
+}
+.coaching h2 { font: 400 clamp(25px, 8cqw, 35px)/1.4 var(--display); white-space: nowrap; }
+.coaching p { margin-top: 6px; font-size: clamp(14px, 3.8cqw, 16px); line-height: 1.4; text-wrap: pretty; }
+.coaching .primary { height: 44px; margin-top: 20px; padding: 0; font-size: 16px; }
+.coaching .coaching-note { margin: 0; color: var(--soft); }
+.coaching-note:not(:empty) { padding-top: 12px; }
+
+/* ---------- Training Notes ---------- */
+.notes { padding: 36px 0 calc(32px + var(--safe-bottom)); }
+.notes h2 { padding: 0 clamp(16px, 5.5cqw, 24px); font: 400 clamp(27px, 8cqw, 35px)/1.4 var(--display); }
+.note-cards {
+  --edge: clamp(16px, 5.5cqw, 24px);
+  display: flex; gap: 16px; margin-top: 8px; padding: 0 var(--edge); overflow-x: auto; scrollbar-width: none;
+  scroll-snap-type: x mandatory; scroll-padding-left: var(--edge); overscroll-behavior-x: contain;
+}
+.note-cards::-webkit-scrollbar { display: none; }
+.note-cards.dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+.note-card {
+  flex: 0 0 clamp(186px, 54cqw, 240px); padding: 13px 12px 16px; border-radius: 18px;
+  background: var(--paper); color: var(--card); scroll-snap-align: start; transition: transform .2s;
+  -webkit-touch-callout: none;
+}
+.note-card:active { transform: scale(.97); }
+.note-card:focus-visible { outline-offset: -4px; }
+.note-card img { display: block; width: 100%; aspect-ratio: 183 / 131; object-fit: cover; }
+.note-card h3 { margin-top: 3px; font: 400 clamp(17px, 4.4cqw, 19px)/1.4 var(--display); }
+.tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.note-card .tags { margin-top: 8px; }
+.tag { padding: 3px 7px; border-radius: 5px; background: var(--orange); color: #fff; font-size: 10px; line-height: 13px; text-transform: uppercase; white-space: nowrap; }
+.tag.nutrition { background: #3f8f58; }
+.tag.cardio { background: #ee3b33; }
+.tag.recovery { background: #93cbfb; color: #101713; }
+.dateline { color: #101713; font: 12px/1.5 var(--display); text-transform: uppercase; white-space: nowrap; }
+.note-card .dateline { margin-top: 5px; }
+
+/* ---------- Article ---------- */
+#screen-article { min-height: var(--screen); }
+#screen-article header { position: sticky; top: 0; z-index: 5; }
+.back { padding: 0; background: none; transition: transform .15s; }
+.back:active { transform: scale(.88); }
+.article {
+  margin: 20px clamp(16px, 5.5cqw, 24px) 0; padding: 32px clamp(16px, 5cqw, 22px) 34px;
+  border-radius: 22px; background: var(--paper); color: #101713; animation: rise .6s var(--out) both;
+}
+.article h1 { color: var(--card); font: 400 clamp(21px, 6cqw, 26px)/1.35 var(--display); text-align: center; white-space: normal; text-wrap: balance; }
+.article-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin: 10px 0 20px; }
+.article-meta .dateline { color: #4f5a54; }
+#article-text p { font-size: clamp(16px, 4cqw, 17px); line-height: 1.5; text-wrap: pretty; }
+#article-text p + p { margin-top: 14px; }
 
 /* ---------- Calendar ---------- */
 dialog {
