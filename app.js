@@ -38,27 +38,35 @@
   }
 
   /* ---------- Loading screen ---------- */
-  // Covers the app for about two and a half seconds, so the design can be seen. The next page
-  // opens just before it fades out, so that page's own animations are not missed.
-  const LOADING = 1950;
+  // Covers the app for two to three seconds, so the design can be seen. It goes through
+  // plain dark, so the logo never lies over a page: the page fades out, the logo and
+  // bar play and fade out, and only then does the next page open and fade in.
   function load(open) {
     const loader = $('loader');
-    const covered = !loader.hidden; // when the app opens it is already there
+    const wait = loader.hidden ? 300 : 0; // to cover a page; when the app opens it already does
     document.activeElement?.blur(); // puts the keyboard away
     document.querySelector('.phone').inert = $('menu').inert = true;
-    if (!covered) {
+    loader.style.setProperty('--wait', wait + 'ms');
+    if (wait) {
       loader.classList.add('away');
       loader.hidden = false;
       loader.offsetWidth; // so that it fades in
       loader.classList.remove('away');
     }
     loader.classList.add('play');
-    setTimeout(() => {
-      open();
-      document.querySelector('.phone').inert = $('menu').inert = false;
-      setTimeout(() => loader.classList.add('away'), 60);
-      setTimeout(() => { loader.hidden = true; loader.classList.remove('play', 'away'); }, 600);
-    }, LOADING);
+    // The next page's fonts, so its text does not change as it appears.
+    for (const font of ['400 16px Anton', '400 16px Inter', '600 16px Inter']) document.fonts?.load(font).catch(() => {});
+    const then = (ms, step) => new Promise(done => setTimeout(() => { step(); done(); }, ms));
+    then(wait + 1900, () => loader.classList.add('empty'))
+      .then(() => then(220, () => {
+        open();
+        document.querySelector('.phone').inert = $('menu').inert = false;
+      }))
+      .then(() => then(60, () => loader.classList.add('away')))
+      .then(() => then(500, () => {
+        loader.hidden = true;
+        loader.classList.remove('play', 'empty', 'away');
+      }));
   }
 
   /* ---------- Screens ---------- */
@@ -271,12 +279,11 @@
   }
 
   function enter(form, name, goal) {
-    form.reset();
     form.querySelector('.error').textContent = '';
     if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); } // a new account starts without anyone's records
     setUser(name);
     if (goal) startGoal(goal);
-    load(() => go('home'));
+    load(() => { form.reset(); go('home'); });
   }
 
   $('login-form').addEventListener('submit', e => {
