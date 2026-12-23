@@ -517,16 +517,23 @@
   });
   pickDate(picked);
 
-  // Coming back to the app on a new day: move on to it unless another day was open.
-  document.addEventListener('visibilitychange', () => {
+  // Dates and the clock come from the person's own device, so they follow its time
+  // zone. On a new day the app moves on to it, unless another day was open.
+  function keepTime() {
     const now = today();
+    // Hours and minutes only, like an iPhone: 9:41, or 21:41 on a 24-hour device.
+    $('clock').textContent = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })
+      .formatToParts(new Date()).filter(part => ['hour', 'minute'].includes(part.type)).map(part => part.value).join(':');
     if (document.hidden || +now === +openedOn) return;
     const wasToday = +picked === +openedOn;
     openedOn = now;
     fillCards();
     if (location.hash === '#home') openCards();
     pickDate(wasToday ? now : picked);
-  });
+  }
+  document.addEventListener('visibilitychange', keepTime);
+  setInterval(keepTime, 1000); // also catches midnight while the app is open
+  keepTime();
 
   // Swipe right for the week before, left for the week after. Swiping on the
   // tiles never changes the week: it moves through that day's records.
