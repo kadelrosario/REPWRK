@@ -82,7 +82,7 @@ a { color: inherit; text-decoration: none; }
   padding: calc(var(--screen) * .08 + var(--safe-top)) var(--gutter) calc(32px + var(--safe-bottom));
 }
 .auth { position: relative; }
-.auth-back { position: absolute; left: 10px; top: calc(var(--safe-top) + 7px); }
+.auth .auth-back { position: absolute; left: 10px; top: calc(var(--safe-top) + 7px); }
 /* After logging out, the login page slides up a little as it fades in */
 .auth.arrive > * { animation: arrive .6s .05s var(--out) backwards; }
 @keyframes arrive { from { opacity: 0; transform: translateY(24px); } }
