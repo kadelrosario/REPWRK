@@ -335,7 +335,9 @@ dl .current { color: #fff; background: #ff713333; }
 .meal-tabs button::after { content: ""; position: absolute; inset: -4px 0; }
 .meal-tabs [aria-pressed=true] { background: var(--button); box-shadow: none; }
 .meal-tabs button:active { transform: scale(.95); }
-.meal { margin-top: 14px; padding: 16px clamp(12px, 3.6cqw, 16px) 6px; border-radius: 18px; background: var(--paper); }
+/* As tall as a meal of five foods, so changing the day or meal never moves the page */
+.meal { display: flex; flex-direction: column; min-height: 484px; margin-top: 14px; padding: 16px clamp(12px, 3.6cqw, 16px) 6px; border-radius: 18px; background: var(--paper); }
+@media (max-width: 359px) { .meal { min-height: 520px; } } /* long names take two lines */
 .meal h3 { font: 400 clamp(18px, 4.8cqw, 20px)/1.3 var(--display); }
 .meal .meal-macros { display: flex; justify-content: space-between; max-width: none; margin: 6px 0 8px; color: #101713; }
 .meal-macros div { align-items: baseline; gap: 6px; padding: 0; }
@@ -347,8 +349,8 @@ dl .current { color: #fff; background: #ff713333; }
 .food { font-size: 15px; line-height: 1.35; }
 .amounts { color: #3f4a44; font-size: 13px; line-height: 1.4; }
 .foods b { flex: none; color: var(--card); font: 400 17px/1.3 var(--display); }
-.no-food { padding: 44px 0 54px; text-align: center; font-size: 16px; }
-.no-food::first-letter { text-transform: uppercase; }
+.no-food { display: grid; justify-items: center; gap: 8px; margin: auto; padding-bottom: 10px; font-size: 16px; }
+.no-food svg { color: #8b9690; }
 .meal.fresh > * { animation: rise-in .4s var(--out) both; }
 
 /* ---------- Coaching ---------- */

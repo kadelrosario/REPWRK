@@ -751,7 +751,7 @@
         make('ul', 'foods', ...foods.map(([name, amount, calories, protein, carbs, fat]) => make('li', '',
           make('div', '', make('p', 'food', name), make('p', 'amounts', `${protein}g P / ${carbs}g C / ${fat}g F`), make('p', 'amounts', amount)),
           make('b', '', whole(calories) + ' kcal')))));
-    } else $('meal').replaceChildren(make('p', 'no-food', `No ${meal} logged`));
+    } else $('meal').replaceChildren(make('p', 'no-food', $('log-empty').querySelector('svg').cloneNode(true), `No ${meal} logged`));
     restart($('meal'), 'fresh');
   }
   $('meal-tabs').addEventListener('click', e => {
