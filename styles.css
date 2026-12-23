@@ -64,13 +64,14 @@ a { color: inherit; text-decoration: none; }
   .hardware { display: block; position: absolute; inset: 12px; z-index: 20; color: #101713; pointer-events: none; }
   .hardware > * { position: absolute; }
   .device .scrim { position: absolute; inset: 12px; border-radius: 56px; }
+  .device .loader { position: absolute; inset: 12px; border-radius: 56px; }
   .device .confirm { position: absolute; inset: 12px; border-radius: 56px; }
   .device .menu, .device .toast { position: absolute; width: 370px; }
   .clock { left: 32px; top: 19px; width: 76px; text-align: center; font: 600 17px/22px -apple-system, "Segoe UI", var(--body); }
   .island { left: 50%; top: 12px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
   .signals { right: 32px; top: 23px; display: flex; align-items: center; gap: 6px; }
   .home-line { left: 50%; bottom: 8px; width: 138px; height: 5px; margin-left: -69px; border-radius: 5px; background: #fff; }
-  .device:has(#screen-auth:not([hidden])) .hardware { color: #fff; }
+  .device:has(#screen-auth:not([hidden])) .hardware, .device:has(.loader:not([hidden]):not(.away)) .hardware { color: #fff; }
   .device:has(dialog[open]) .home-line { background: #101713; }
 }
 
@@ -141,6 +142,40 @@ input::placeholder { color: #66716b; font-size: 13px; }
   .tabs { margin: 14px 0 16px; }
   input, select { margin-bottom: 11px; }
   .demo { margin-top: 16px; padding: 10px 14px; gap: 3px; }
+}
+
+/* ---------- Loading screen ---------- */
+.loader {
+  position: fixed; inset: 0; z-index: 15; container-type: size; overflow: hidden; background: var(--bg); color: #fff;
+  text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; transition: opacity .5s ease;
+}
+.loader.away { opacity: 0; pointer-events: none; }
+.loader svg { position: absolute; left: 50%; top: 16%; width: min(70cqw, 340px, 62cqh); height: auto; transform: translateX(-50%); fill: #f27122; overflow: visible; }
+.loader p { position: absolute; left: 0; right: 0; top: calc(16% + min(70cqw, 340px, 62cqh) * .585 + 14px); font: clamp(16px, 4.4cqw, 20px)/1.4 var(--display); }
+.loader-bar {
+  position: absolute; left: 50%; top: 66%; width: min(56cqw, 260px); height: 16px; margin-left: calc(min(56cqw, 260px) / -2);
+  border: 3px solid var(--orange); border-radius: 16px; overflow: hidden;
+}
+.loader-bar i { position: relative; display: block; height: 100%; margin-left: -1px; background: var(--orange); overflow: hidden; transform: translateX(-100%); }
+/* A light runs along the filled part */
+.loader-bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, #fff0 35%, #ffffffa6 50%, #fff0 65%); transform: translateX(-100%); }
+.loader.play .rep { animation: from-left .7s .1s var(--out) both; }
+.loader.play .wrk { animation: from-right .7s .2s var(--out) both; }
+.loader.play p { animation: rise-in .6s .5s var(--out) both; }
+.loader.play .loader-bar { animation: fade-in .5s .4s both; }
+.loader.play .loader-bar i { animation: load 2.6s .6s linear both; }
+.loader.play .loader-bar i::after { animation: shine 1.1s .8s ease-in-out infinite; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes from-left { from { opacity: 0; transform: translateX(-60px); } }
+@keyframes from-right { from { opacity: 0; transform: translateX(60px); } }
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+/* Speeds up and slows down, like something is really loading */
+@keyframes load {
+  0% { transform: translateX(-100%); animation-timing-function: ease-out; }
+  30% { transform: translateX(-62%); animation-timing-function: ease-in-out; }
+  55% { transform: translateX(-45%); animation-timing-function: ease-in-out; }
+  80% { transform: translateX(-12%); animation-timing-function: ease-out; }
+  100% { transform: none; }
 }
 
 /* ---------- Header ---------- */
@@ -670,5 +705,6 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind stays where it i
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .card { transform: none; opacity: 1; }
+  .loader-bar i { transform: translateX(-40%); }
   .sent .added { transform: none; }
 }
