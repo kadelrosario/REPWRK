@@ -112,7 +112,7 @@
 
     // The guard: no session means no homepage, and the reverse.
     if (!user && isPrivate) return history.replaceState(history.state, '', '#login'), show();
-    if (user && (!isPrivate || !(article || ['home', 'calories', 'notifications', ...FOOD_PAGES].includes(wanted)))) {
+    if (user && (!isPrivate || !(article || ['home', 'calories', 'weight', 'notifications', ...FOOD_PAGES].includes(wanted)))) {
       return history.replaceState(history.state, '', '#home'), show();
     }
 
@@ -138,6 +138,7 @@
     $('screen-notifications').hidden = wanted !== 'notifications';
     $('screen-article').hidden = !article;
     $('screen-calories').hidden = wanted !== 'calories';
+    $('screen-weight').hidden = wanted !== 'weight';
     const wasFood = !$('screen-food').hidden;
     $('screen-food').hidden = !FOOD_PAGES.includes(wanted);
     if (article) fillArticle(article);
@@ -151,6 +152,7 @@
     }
     if (wanted === 'home') { fillCards(); openCards(); pickDate(picked); }
     if (wanted === 'calories') { closeGoal(); pickFoodDay(foodDay); }
+    if (wanted === 'weight') { $('weigh-form').reset(); $('weigh-form').querySelector('.error').textContent = ''; showWeight(true); }
     if (!wanted.startsWith('create-food')) stopEditing(); // left without saving
     if (FOOD_PAGES.includes(wanted)) {
       if (!wasFood) { pickRecordDay(today()); $('food-query').value = ''; pickMeal(null); }
@@ -231,7 +233,6 @@
     home() { scrollHome(); scrollToCard(0); },
     calendar() { scrollHome($('week')); openCalendar(); },
     training() { scrollHome(document.querySelector('#screen-home .notes')); },
-    weight() { scrollHome(); scrollToCard(3); },
   };
   // The plus button's pop-up. It closes on a second tap, a tap outside, or Escape.
   function openRecord(open) {
@@ -255,6 +256,12 @@
     if (name === 'add') { hideToast(); return openRecord(!recordOpen()); }
     openRecord(false);
     if (record === 'food calories') { hideToast(); calendar.close(); return $('screen-food').hidden ? go('record-food') : openAddFood(); }
+    if (record === 'weight') { // straight to the field
+      hideToast();
+      calendar.close();
+      go('weight');
+      return setTimeout(() => $('weigh-input').focus({ preventScroll: true }), 60);
+    }
     if (record) return toast(`Recording ${record} is coming soon.`);
     if (name === 'profile') return toast('Your profile is coming soon.');
     hideToast();
@@ -265,6 +272,10 @@
       if (location.hash !== '#calories') return go('calories');
       pickFoodDay(foodDay);
       return pageScroller($('screen-calories')).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+    }
+    if (name === 'weight') {
+      if (location.hash !== '#weight') return go('weight');
+      return pageScroller($('screen-weight')).scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
     }
     if (location.hash === '#home') return menu[name]();
     afterHome = menu[name];
@@ -286,7 +297,7 @@
 
   function enter(form, name, goal) {
     form.querySelector('.error').textContent = '';
-    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); } // a new account starts without anyone's records
+    if (goal) { saveChanges(name, {}); saveMyFoods(name, []); saveFoodEdits(name, {}); saveUnit(name, 'kg'); } // a new account starts without anyone's records
     setUser(name);
     if (goal) startGoal(goal);
     load(() => { form.reset(); go('home'); });
@@ -528,7 +539,8 @@
   // What people add and delete is remembered on their device, day by day and in
   // the order it happened, so it is all still there after a refresh:
   // { 'YYYY-MM-DD': ['weight', ['lunch', 'Hummus'], { meal: 'lunch', food: [...] }] }
-  // is a deleted record, a deleted food and an added food.
+  // is a deleted record, a deleted food and an added food. { weight: 68.5 } is a
+  // recorded weight, always in kg; a second one on the same day replaces the first.
   const changesInMemory = {}; // for browsers that block storage
   function savedChanges() {
     try { return JSON.parse(localStorage.getItem('repwrk-deleted-' + user)) || changesInMemory[user] || {}; } catch {}
@@ -540,6 +552,7 @@
   }
   function applyChange(key, change) {
     if (Array.isArray(change)) dropFood(key, ...change);
+    else if (change.weight) (logs[key] ??= {}).weight = change.weight;
     else if (change.food) addFood(key, change.meal, change.food);
     else dropRecord(key, change);
   }
@@ -669,6 +682,42 @@
   // middle of the small 0 under the line, and big numbers stay inside the card.
   const markerPlace = share => `max(4px, ${Math.min(87, share)}%)`;
 
+  // Weights are kept in kg, and shown everywhere in the unit each person chose.
+  const POUNDS = 2.2046226218; // in a kilogram
+  const unitsInMemory = {}; // for browsers that block storage
+  function weightUnit() {
+    try { return localStorage.getItem('repwrk-unit-' + user) || unitsInMemory[user] || 'kg'; } catch {}
+    return unitsInMemory[user] || 'kg';
+  }
+  function saveUnit(name, unit) {
+    unitsInMemory[name] = unit;
+    try { localStorage.setItem('repwrk-unit-' + name, unit); } catch {}
+  }
+  const inUnit = kg => Math.round(kg * (weightUnit() === 'lbs' ? POUNDS : 1) * 10) / 10;
+  const weightText = kg => inUnit(kg).toFixed(1) + weightUnit();
+  // The difference between the two numbers people see.
+  function weightChange(from, to) {
+    const change = inUnit(to) - inUnit(from);
+    const amount = Math.abs(change).toFixed(1);
+    return amount === '0.0' ? 'No change' : (change < 0 ? '−' : '+') + amount + weightUnit();
+  }
+  // Every day with a weight, up to this date: [{ key, kg }, ...], oldest first.
+  const weights = (date = today()) => Object.keys(logs).filter(key => key <= keyOf(date) && logs[key].weight != null).sort()
+    .map(key => ({ key, kg: logs[key].weight }));
+  const dateOf = key => new Date(key + 'T12:00');
+  const lastRecorded = key => 'Last recorded: ' + say(dateOf(key), { month: 'short', day: 'numeric', year: 'numeric' });
+  // The newest weight, on its homepage card and on the Weight page.
+  function fillWeight(number, line) {
+    const [before, weight] = [null, null, ...weights()].slice(-2);
+    const isToday = weight?.key === keyOf(today());
+    Object.assign($(number).dataset, { to: weight ? inUnit(weight.kg) : '', from: weight ? inUnit((before || weight).kg) : 0 });
+    $(number).parentElement.classList.toggle('long', !!weight && inUnit(weight.kg) >= 100);
+    $(line).textContent = !weight ? 'No weight recorded yet' : !isToday ? lastRecorded(weight.key)
+      : before ? 'Last weight Recorded: ' + weightText(before.kg) : 'First weigh-in';
+    for (const unit of document.querySelectorAll('.weight-unit')) unit.textContent = weightUnit();
+    return weight && !isToday;
+  }
+
   // The big cards: today's steps and calories, and today's BMI and weight or, until
   // those are recorded, the last ones with their date.
   function fillCards() {
@@ -696,7 +745,6 @@
     // The newest days with this record, up to today, as [{ key, value }, ...].
     const newest = field => Object.keys(logs).filter(k => k <= now && logs[k][field] != null).sort().reverse()
       .map(key => ({ key, value: logs[key][field] }));
-    const lastRecorded = key => 'Last recorded: ' + say(new Date(key + 'T12:00'), { month: 'short', day: 'numeric', year: 'numeric' });
 
     const [bmi] = newest('bmi');
     set('card-bmi', bmi ? bmi.value : '');
@@ -704,12 +752,7 @@
     const range = bmi ? BMI_RANGES.findIndex(([, below]) => bmi.value < below) : -1;
     [...$('card-bmi-ranges').children].forEach((row, i) => row.classList.toggle('current', i === range));
 
-    const [weight, before] = newest('weight');
-    const isToday = weight?.key === now;
-    set('card-weight', weight ? weight.value : '', (before || weight)?.value);
-    $('card-weight-caption').textContent = weight && !isToday ? 'Previous Weight' : 'Current Weight';
-    $('card-weight-last').textContent = !weight ? 'No weight recorded yet' : !isToday ? lastRecorded(weight.key)
-      : before ? 'Last weight Recorded: ' + before.value.toFixed(1) + 'kg' : 'First weigh-in';
+    $('card-weight-caption').textContent = fillWeight('card-weight', 'card-weight-last') ? 'Previous Weight' : 'Current Weight';
   }
   fillCards();
 
@@ -743,11 +786,11 @@
       $('log-steps-hint').textContent = steps < STEP_MARK ? gap + ' to reach 7,000' : steps > STEP_MARK ? gap + ' past 7,000' : 'Reached 7,000';
     }
 
-    const recent = weighIns(date);
+    const recent = weights(date).slice(-7);
     const before = recent[recent.length - 2];
-    if (fillTile('weight', weight, weight + ' kilograms', before ? logs[before].weight : weight)) {
-      $('log-weight-hint').textContent = before ? weightChange(weight - logs[before].weight, before) : 'First weigh-in';
-    }
+    if (weight != null && fillTile('weight', inUnit(weight), inUnit(weight) + (weightUnit() === 'kg' ? ' kilograms' : ' pounds'), inUnit(before ? before.kg : weight))) {
+      $('log-weight-hint').textContent = before ? weightChange(before.kg, weight) + ' since ' + say(dateOf(before.key), { month: 'short', day: 'numeric' }) : 'First weigh-in';
+    } else $('tile-weight').hidden = true;
 
     if (fillTile('bmi', bmi, String(bmi))) {
       const range = BMI_RANGES.findIndex(([, below]) => bmi < below);
@@ -776,7 +819,7 @@
     stopGlide();
     tiles.scrollLeft = 0;
     buildLogDots(pages, shown.length);
-    if (weight != null) drawTrend(recent.map(k => logs[k].weight));
+    if (weight != null) drawTrend(recent.map(day => day.kg));
   }
 
   // One dot per page of four, so people can see there are more and tap to reach them.
@@ -881,7 +924,7 @@
     button.addEventListener('click', () => {
       const date = picked;
       const value = logs[keyOf(date)][name];
-      const what = { steps: whole(value) + ' steps', weight: value.toFixed(1) + ' kg', bmi: 'BMI of ' + value.toFixed(1), calories: whole(value) + ' calories' }[name];
+      const what = { steps: whole(value) + ' steps', weight: name === 'weight' && inUnit(value).toFixed(1) + ' ' + weightUnit(), bmi: 'BMI of ' + value.toFixed(1), calories: whole(value) + ' calories' }[name];
       const text = `Your ${what} from ${dayOf(date)}` + (name === 'calories' ? ', and all the meals logged that day,' : '');
       askDelete(title, text, button, () => {
         const place = [...$('log-tiles').children].filter(tile => !tile.hidden).indexOf($('tile-' + name));
@@ -897,27 +940,13 @@
     $('tile-' + name).append(make('dd', 'tile-delete', button));
   }
 
-  // Up to seven dates with a weight, ending on this one.
-  function weighIns(date) {
-    const key = keyOf(date);
-    return Object.keys(logs).filter(k => k <= key && logs[k].weight != null).sort().slice(-7);
-  }
-
-  function weightChange(change, before) {
-    const [y, m, d] = before.split('-').map(Number);
-    const since = ' since ' + say(new Date(y, m - 1, d), { month: 'short', day: 'numeric' });
-    const amount = Math.abs(change).toFixed(1);
-    if (amount === '0.0') return 'No change' + since;
-    return (change < 0 ? '−' : '+') + amount + 'kg' + since;
-  }
-
   // A small line of recent weigh-ins, with a dot on the chosen day.
-  function drawTrend(weights) {
+  function drawTrend(recent) {
     const svg = $('log-trend');
     const width = svg.clientWidth || 120;
-    const low = Math.min(...weights), range = Math.max(...weights) - low;
-    const points = weights.map((w, i) => [
-      weights.length > 1 ? 5 + i * (width - 10) / (weights.length - 1) : 5,
+    const low = Math.min(...recent), range = Math.max(...recent) - low;
+    const points = recent.map((w, i) => [
+      recent.length > 1 ? 5 + i * (width - 10) / (recent.length - 1) : 5,
       range ? 19 - (w - low) / range * 14 : 12,
     ]);
     const [x, y] = points[points.length - 1];
@@ -927,7 +956,7 @@
   }
   addEventListener('resize', () => {
     const log = logs[keyOf(picked)];
-    if (log && log.weight != null) drawTrend(weighIns(picked).map(k => logs[k].weight));
+    if (log && log.weight != null) drawTrend(weights(picked).slice(-7).map(day => day.kg));
   });
   pickDate(picked);
 
@@ -948,6 +977,7 @@
     pickDate(wasToday ? now : picked);
     if (foodWasToday) foodDay = now;
     if (location.hash === '#calories') pickFoodDay(foodDay);
+    if (location.hash === '#weight') showWeight();
   }
   document.addEventListener('visibilitychange', keepTime);
   setInterval(keepTime, 1000); // also catches midnight while the app is open
@@ -1119,6 +1149,145 @@
     const tab = e.target.closest('button');
     if (tab) { meal = tab.dataset.meal; showMeal(); }
   });
+
+  /* ---------- Weight ---------- */
+  function showWeight(opening) {
+    fillWeight('weigh-now', 'weigh-last');
+    if (opening) restart($('weigh-card'), 'play');
+    count($('weigh-now'));
+    for (const button of $('units').children) button.setAttribute('aria-pressed', button.dataset.unit === weightUnit());
+
+    // Newest first, each with what changed since the time before.
+    const all = weights();
+    $('weigh-list').replaceChildren(...all.map(({ key, kg }, i) => {
+      const change = i ? weightChange(all[i - 1].kg, kg) : 'First record';
+      const way = !/^[−+]/.test(change) ? '' : change[0] === '+' ? 'up' : 'down';
+      const label = make('span', 'change ' + way, way ? change.slice(1) : change);
+      if (way) label.prepend(make('span', 'spoken', way === 'up' ? 'Gained ' : 'Lost '), way === 'up' ? '▲ ' : '▼ ');
+      return make('li', '', make('span', 'when', key === keyOf(today()) ? 'Today' : say(dateOf(key), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })),
+        make('b', '', weightText(kg)), label);
+    }).reverse());
+    if (!all.length) $('weigh-list').append(make('li', 'none', 'No weight recorded yet'));
+    if (opening) $('weigh-list').scrollTop = 0;
+    drawChart(opening);
+  }
+
+  $('units').addEventListener('click', e => {
+    const unit = e.target.closest('button')?.dataset.unit;
+    if (!unit || unit === weightUnit()) return;
+    saveUnit(user, unit);
+    $('weigh-form').querySelector('.error').textContent = '';
+    fillCards();
+    showWeight();
+  });
+  $('weigh-input').addEventListener('input', () => { $('weigh-form').querySelector('.error').textContent = ''; });
+  $('weigh-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('weigh-input').value.trim().replace(',', '.');
+    const number = /^(\d+\.?\d*|\.\d+)$/.test(text) ? +text : NaN;
+    const [low, high] = weightUnit() === 'kg' ? [20, 400] : [45, 880];
+    if (!text) return fail(e.currentTarget, 'Enter your weight.', $('weigh-input'));
+    if (!(number >= low && number <= high)) return fail(e.currentTarget, `Enter a weight from ${low} to ${high} ${weightUnit()}.`, $('weigh-input'));
+    e.currentTarget.querySelector('.error').textContent = '';
+    const again = logs[keyOf(today())]?.weight != null;
+    const shown = Math.round(number * 10) / 10;
+    change(today(), { weight: weightUnit() === 'kg' ? shown : +(shown / POUNDS).toFixed(4) });
+    picked = today(); // the homepage opens on what was just recorded
+    $('weigh-input').value = '';
+    $('weigh-input').blur(); // puts the keyboard away
+    showWeight();
+    $('weigh-list').scrollTop = 0;
+    restart($('weigh-list').firstChild, 'new');
+    toast(again ? `Today’s weight is changed to ${shown.toFixed(1)}${weightUnit()}.` : `${shown.toFixed(1)}${weightUnit()} is recorded for today.`);
+  });
+
+  // The progress chart: one line, spaced by date. Touching or pointing at it, or the
+  // arrow keys, show the date and weight of the nearest day.
+  let plotted = []; // [{ x, y, text }, ...]
+  let pointed = -1;
+  function drawChart(animate) {
+    const svg = $('chart-svg'), all = weights();
+    $('chart').hidden = !all.length;
+    const width = svg.clientWidth, height = 230;
+    const box = { left: 40, right: width - 22, top: 30, bottom: height - 28 };
+    const add = (tag, attributes, text) => {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+      if (text != null) el.textContent = text;
+      svg.append(el);
+      return el;
+    };
+    svg.replaceChildren();
+    point(-1);
+    plotted = [];
+    const first = all[0], last = all[all.length - 1];
+    const short = key => say(dateOf(key), { month: 'short', day: 'numeric' });
+    $('progress-note').textContent = !first ? 'Your progress shows here once you record your weight.'
+      : first === last ? 'Record your weight on another day to see your progress.'
+      : weightChange(first.kg, last.kg) + ' since ' + short(first.key);
+    if (!first || !width) return;
+    $('chart').setAttribute('aria-label', `Line chart of your weight. ${short(first.key)}: ${weightText(first.kg)}. ${short(last.key)}: ${weightText(last.kg)}. Every weight is in the history above.`);
+
+    // Two to five round numbers up the side, with the line between them.
+    const values = all.map(day => inUnit(day.kg));
+    let low = Math.min(...values), high = Math.max(...values);
+    const step = [.5, 1, 2, 5, 10, 20, 50, 100, 200].find(size => Math.ceil(high / size) - Math.floor(low / size) <= 4) || 500;
+    low = Math.floor(low / step) * step;
+    if (values[values.length - 1] - low < step / 2) low -= step; // room for the newest weight under its dot
+    high = Math.max(Math.ceil(high / step) * step, low + 2 * step);
+    const yOf = value => box.bottom - (value - low) / (high - low) * (box.bottom - box.top);
+    for (let value = low; value <= high + .01; value += step) {
+      add('line', { class: 'grid', x1: box.left, x2: width - 6, y1: yOf(value), y2: yOf(value) });
+      add('text', { class: 'axis', x: box.left - 8, y: yOf(value) + 4, 'text-anchor': 'end' }, step < 1 ? value.toFixed(1) : value);
+    }
+    const start = dateOf(first.key), span = dateOf(last.key) - start;
+    const xOf = key => span ? box.left + 8 + (dateOf(key) - start) / span * (box.right - box.left - 8) : (box.left + box.right) / 2;
+    plotted = all.map((day, i) => ({ x: xOf(day.key), y: yOf(values[i]), text: `${short(day.key)}: ${weightText(day.kg)}` }));
+    add('text', { class: 'axis', x: plotted[0].x, y: height - 6, 'text-anchor': span ? 'start' : 'middle' }, short(first.key));
+    if (span) add('text', { class: 'axis', x: width - 6, y: height - 6, 'text-anchor': 'end' }, short(last.key));
+
+    const line = add('path', { class: 'line', pathLength: 1, d: 'M' + plotted.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L') });
+    if (animate) line.classList.add('draw');
+    if (plotted.length <= 31) for (const p of plotted) add('circle', { class: 'day', cx: p.x, cy: p.y, r: 3 });
+    const end = plotted[plotted.length - 1];
+    add('circle', { class: 'day end', cx: end.x, cy: end.y, r: 5 });
+    // The newest weight is written on the chart, on the side the line does not come from.
+    const under = plotted.length > 1 && plotted[plotted.length - 2].y < end.y && end.y + 24 < box.bottom;
+    add('text', { class: 'value', x: Math.min(end.x + 10, width - 6), y: under ? end.y + 23 : end.y - 13, 'text-anchor': span ? 'end' : 'middle' }, weightText(last.kg));
+    add('line', { class: 'cross', y1: box.top, y2: box.bottom, x1: 0, x2: 0, visibility: 'hidden' });
+    add('circle', { class: 'day here', r: 6, visibility: 'hidden' });
+  }
+  function point(i) {
+    pointed = i;
+    const p = plotted[i], tip = $('chart-tip');
+    tip.hidden = !p;
+    const [cross, here] = ['.cross', '.here'].map(name => $('chart-svg').querySelector(name));
+    if (cross) for (const mark of [cross, here]) mark.setAttribute('visibility', p ? 'visible' : 'hidden');
+    if (!p) return;
+    cross.setAttribute('x1', p.x); cross.setAttribute('x2', p.x);
+    here.setAttribute('cx', p.x); here.setAttribute('cy', p.y);
+    tip.textContent = p.text;
+    const half = tip.offsetWidth / 2, width = $('chart').clientWidth;
+    tip.style.left = Math.max(half, Math.min(width - half, p.x)) + 'px';
+  }
+  function pointNear(e) {
+    const area = $('chart').getBoundingClientRect();
+    const x = (e.clientX - area.left) / fit;
+    let best = -1;
+    plotted.forEach((p, i) => { if (best < 0 || Math.abs(p.x - x) < Math.abs(plotted[best].x - x)) best = i; });
+    if (best !== pointed) point(best);
+  }
+  $('chart').addEventListener('pointerdown', pointNear);
+  $('chart').addEventListener('pointermove', pointNear);
+  $('chart').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') point(-1); }); // a finger's stays up to read
+  $('chart').addEventListener('blur', () => point(-1));
+  $('chart').addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step || !plotted.length) return;
+    e.preventDefault();
+    point(pointed < 0 ? plotted.length - 1 : Math.max(0, Math.min(plotted.length - 1, pointed + step)));
+  });
+  addEventListener('resize', () => { if (!$('screen-weight').hidden) drawChart(); });
 
   /* ---------- Add Food ---------- */
   // First the meal, then the foods to choose from. Each plus records one portion on
