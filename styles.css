@@ -378,7 +378,7 @@ dl .current { color: #fff; background: #ff713333; }
 .meal-tabs [aria-pressed=true] { background: var(--button); box-shadow: none; }
 .meal-tabs button:active { transform: scale(.95); }
 /* As tall as a meal of five foods, so changing the day or meal never moves the page */
-.meal { display: flex; flex-direction: column; min-height: 484px; margin-top: 14px; padding: 16px clamp(12px, 3.6cqw, 16px) 6px; border-radius: 18px; background: var(--paper); }
+.meal { --side: clamp(12px, 3.6cqw, 16px); display: flex; flex-direction: column; min-height: 484px; margin-top: 14px; padding: 16px var(--side) 6px; border-radius: 18px; background: var(--paper); }
 @media (max-width: 359px) { .meal { min-height: 520px; } } /* long names take two lines */
 .meal h3 { font: 400 clamp(18px, 4.8cqw, 20px)/1.3 var(--display); }
 .meal .meal-macros { display: flex; justify-content: space-between; max-width: none; margin: 6px 0 8px; color: #101713; }
@@ -386,8 +386,23 @@ dl .current { color: #fff; background: #ff713333; }
 .meal-macros dt { font-size: 13px; }
 .meal-macros dd { color: var(--card); font: 17px/1.3 var(--display); }
 .foods { margin: 0; padding: 0; list-style: none; }
-.foods li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; }
-.foods li + li { border-top: 1px solid #10171399; }
+/* Each food slides over its trash can, which sits behind the right edge */
+.foods li { position: relative; margin: 0 calc(-1 * var(--side)); overflow: hidden; }
+.food-row {
+  position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 12px; padding: 11px var(--side);
+  background: var(--paper); cursor: pointer; transition: transform .35s var(--out);
+}
+.foods .open .food-row { transform: translateX(-72px); }
+.foods .sliding .food-row { transition: none; }
+.foods li + li { margin-top: 1px; overflow: visible; clip-path: inset(-1px 0 0); }
+.foods li + li::before { content: ""; position: absolute; z-index: 2; top: -1px; left: var(--side); right: var(--side); height: 1px; background: #10171399; }
+.foods button {
+  position: absolute; inset: 0 0 0 auto; width: 72px; display: grid; place-items: center; padding: 0; background: var(--button); color: #fff;
+  opacity: 0; transition: opacity .2s .15s;
+}
+.foods .open button, .foods .sliding button { opacity: 1; transition: none; }
+.foods button svg { width: 22px; height: 22px; }
+.foods button:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
 .food { font-size: 15px; line-height: 1.35; }
 .amounts { color: #3f4a44; font-size: 13px; line-height: 1.4; }
 .foods b { flex: none; color: var(--card); font: 400 17px/1.3 var(--display); }

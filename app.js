@@ -426,7 +426,8 @@
   }
 
   // Deleted records are remembered on the person's device, as
-  // { 'YYYY-MM-DD': ['weight'] }, so they stay deleted after a refresh.
+  // { 'YYYY-MM-DD': ['weight', ['lunch', 'Hummus']] } with single foods as
+  // [meal, name], so they stay deleted after a refresh.
   const deletedInMemory = {}; // for browsers that block storage
   function savedDeleted() {
     try { return JSON.parse(localStorage.getItem('repwrk-deleted-' + user)) || deletedInMemory[user] || {}; } catch {}
@@ -442,9 +443,20 @@
   function dropRecord(key, name) {
     const log = logs[key];
     if (!log) return;
+    if (Array.isArray(name)) return dropFood(key, ...name);
     delete log[name];
     if (name === 'calories') delete log.meals;
     if (RECORDS.every(record => log[record] == null)) delete logs[key];
+  }
+  // Takes one food out of a meal. Without its last food, the day has no calories.
+  function dropFood(key, meal, name) {
+    const log = logs[key];
+    const foods = log.meals?.[meal] || [];
+    const at = foods.findIndex(food => food[0] === name);
+    if (at < 0) return;
+    const meals = { ...log.meals, [meal]: foods.filter((_, i) => i !== at) }; // a copy: the samples are shared
+    if (allFoods(meals).length) Object.assign(log, eaten(meals));
+    else dropRecord(key, 'calories');
   }
   const RECORDS = ['steps', 'weight', 'bmi', 'calories'];
   loadLogs();
@@ -698,32 +710,28 @@
   }
   $('log-tiles').addEventListener('scroll', markLogDot, { passive: true });
 
-  // The trash can on each tile, and the question asked before anything is deleted.
-  let doomed = null; // the record being asked about: { name, date, button }
-  for (const name of RECORDS) {
-    const holder = make('dd', 'tile-delete', $('trash').content.cloneNode(true));
-    const button = holder.firstElementChild;
-    button.setAttribute('aria-label', 'Delete ' + (name === 'bmi' ? 'BMI' : name));
-    button.addEventListener('click', () => askDelete({ name, date: picked, button }));
-    $('tile-' + name).append(holder);
+  // Trash cans, and the question asked before anything is deleted.
+  let asking = null; // what is being asked about: { button, remove }
+  function trashButton(label) {
+    const button = $('trash').content.firstElementChild.cloneNode(true);
+    button.setAttribute('aria-label', 'Delete ' + label);
+    return button;
   }
+  const dayOf = date => say(date, { weekday: 'long', month: 'long', day: 'numeric' });
 
-  function askDelete(record) {
-    const { name, date } = doomed = record;
-    const value = logs[keyOf(date)][name];
-    const what = { steps: whole(value) + ' steps', weight: value.toFixed(1) + ' kg', bmi: 'BMI of ' + value.toFixed(1), calories: whole(value) + ' calories' }[name];
-    $('confirm-title').textContent = `Delete ${name === 'bmi' ? 'BMI' : name}?`;
-    $('confirm-text').textContent = `Your ${what} from ${say(date, { weekday: 'long', month: 'long', day: 'numeric' })}`
-      + (name === 'calories' ? ', and all the meals logged that day,' : '') + ' will be permanently deleted. This can’t be undone.';
+  function askDelete(title, text, button, remove) {
+    asking = { button, remove };
+    $('confirm-title').textContent = `Delete ${title}?`;
+    $('confirm-text').textContent = text + ' will be permanently deleted. This can’t be undone.';
     hideToast();
     $('confirm').classList.add('open');
     document.querySelector('.phone').inert = $('menu').inert = true;
     $('confirm-cancel').focus();
   }
   function closeConfirm() {
-    if (!doomed) return;
-    const { button } = doomed;
-    doomed = null;
+    if (!asking) return;
+    const { button } = asking;
+    asking = null;
     $('confirm').classList.remove('open');
     document.querySelector('.phone').inert = $('menu').inert = false;
     button.focus({ preventScroll: true });
@@ -732,24 +740,43 @@
   $('confirm').addEventListener('click', e => { if (e.target === $('confirm')) closeConfirm(); });
   addEventListener('keydown', e => { if (e.key === 'Escape') closeConfirm(); });
   addEventListener('hashchange', closeConfirm);
-
   $('confirm-delete').addEventListener('click', () => {
-    if (!doomed) return;
-    const { name, date } = doomed;
-    const key = keyOf(date);
-    const place = [...$('log-tiles').children].filter(tile => !tile.hidden).indexOf($('tile-' + name));
+    if (!asking) return;
+    const { remove } = asking;
     closeConfirm();
-    const deleted = savedDeleted();
-    saveDeleted(user, { ...deleted, [key]: [...new Set([...(deleted[key] || []), name])] });
-    dropRecord(key, name);
-    fillCards();
-    cards[active]?.querySelectorAll('[data-to]').forEach(count);
-    showLog(picked);
-    // Stay about where the deleted tile was.
-    const stops = tileStops();
-    if (stops.length > 1) $('log-tiles').scrollLeft = stops[Math.min(place, stops.length - 1)];
-    days[picked.getDay()].focus({ preventScroll: true });
+    remove();
   });
+
+  // Deletes for good: `what` is a record's name, or [meal, name] for one food.
+  function forget(date, what) {
+    const key = keyOf(date);
+    const deleted = savedDeleted();
+    saveDeleted(user, { ...deleted, [key]: [...(deleted[key] || []), what] });
+    dropRecord(key, what);
+    fillCards();
+  }
+
+  for (const name of RECORDS) {
+    const title = name === 'bmi' ? 'BMI' : name;
+    const button = trashButton(title);
+    button.addEventListener('click', () => {
+      const date = picked;
+      const value = logs[keyOf(date)][name];
+      const what = { steps: whole(value) + ' steps', weight: value.toFixed(1) + ' kg', bmi: 'BMI of ' + value.toFixed(1), calories: whole(value) + ' calories' }[name];
+      const text = `Your ${what} from ${dayOf(date)}` + (name === 'calories' ? ', and all the meals logged that day,' : '');
+      askDelete(title, text, button, () => {
+        const place = [...$('log-tiles').children].filter(tile => !tile.hidden).indexOf($('tile-' + name));
+        forget(date, name);
+        cards[active]?.querySelectorAll('[data-to]').forEach(count);
+        showLog(picked);
+        // Stay about where the deleted tile was.
+        const stops = tileStops();
+        if (stops.length > 1) $('log-tiles').scrollLeft = stops[Math.min(place, stops.length - 1)];
+        days[picked.getDay()].focus({ preventScroll: true });
+      });
+    });
+    $('tile-' + name).append(make('dd', 'tile-delete', button));
+  }
 
   // Up to seven dates with a weight, ending on this one.
   function weighIns(date) {
@@ -822,7 +849,7 @@
 
     week.addEventListener('pointerdown', e => {
       swiped = false;
-      if (!e.isPrimary || e.button) return;
+      if (!e.isPrimary || e.button || e.target.closest('.foods')) return; // foods have their own swipe
       const tiles = e.target.closest('.tiles');
       if (tiles && e.pointerType !== 'mouse') return; // fingers scroll the tiles natively
       if (tiles) stopGlide();
@@ -912,12 +939,74 @@
       $('meal').replaceChildren(
         make('h3', '', 'Total Macros'),
         make('dl', 'meal-macros', ...macros(addUp(foods))),
-        make('ul', 'foods', ...foods.map(([name, amount, calories, protein, carbs, fat]) => make('li', '',
-          make('div', '', make('p', 'food', name), make('p', 'amounts', `${protein}g P / ${carbs}g C / ${fat}g F`), make('p', 'amounts', amount)),
-          make('b', '', whole(calories) + ' kcal')))));
+        make('ul', 'foods', ...foods.map(foodRow)));
     } else $('meal').replaceChildren(make('p', 'no-food', $('log-empty').querySelector('svg').cloneNode(true), `No ${meal} logged`));
     restart($('meal'), 'fresh');
   }
+  function foodRow([name, amount, calories, protein, carbs, fat]) {
+    const button = trashButton(name);
+    const row = make('li', '',
+      make('div', 'food-row',
+        make('div', '', make('p', 'food', name), make('p', 'amounts', `${protein}g P / ${carbs}g C / ${fat}g F`), make('p', 'amounts', amount)),
+        make('b', '', whole(calories) + ' kcal')),
+      button);
+    button.addEventListener('focus', () => openFood(row)); // reachable with a keyboard too
+    button.addEventListener('click', () => {
+      const date = foodDay, from = meal;
+      askDelete(name, `${whole(calories)} calories from ${from} on ${dayOf(date)}`, button, () => {
+        forget(date, [from, name]);
+        showDayCard();
+        showMeal();
+        $('meal-tabs').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+      });
+    });
+    return row;
+  }
+
+  // Swipe a food to the left, or tap it, to reach its trash can. One at a time.
+  const TRASH_WIDTH = 72;
+  function openFood(row) {
+    for (const other of $('meal').querySelectorAll('.foods .open')) if (other !== row) other.classList.remove('open');
+    row?.classList.add('open');
+  }
+  let slide = null;
+  $('meal').addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button || e.target.closest('button')) return;
+    const row = e.target.closest('.foods li');
+    if (row) slide = { row, x: e.clientX, y: e.clientY, from: row.classList.contains('open') ? -TRASH_WIDTH : 0, dx: 0, on: false };
+    else openFood(null);
+  });
+  $('meal').addEventListener('pointermove', e => {
+    if (!slide || !e.isPrimary) return;
+    const { row, from } = slide;
+    slide.dx = (e.clientX - slide.x) / fit;
+    if (!slide.on) {
+      if (Math.abs(slide.dx) < 8 || Math.abs(slide.dx) < Math.abs(e.clientY - slide.y)) return;
+      slide.on = true;
+      if (!from) openFood(null);
+      $('meal').setPointerCapture(e.pointerId);
+      row.classList.add('sliding');
+    }
+    let x = Math.min(0, from + slide.dx);
+    if (x < -TRASH_WIDTH) x = -TRASH_WIDTH + (x + TRASH_WIDTH) / 4; // resists past the end
+    row.firstChild.style.transform = `translateX(${x}px)`;
+  });
+  function endSlide(e) {
+    if (!slide) return;
+    const { row, from, dx, on, x, y } = slide;
+    slide = null;
+    row.classList.remove('sliding');
+    row.firstChild.style.transform = '';
+    let open = !!from;
+    if (e.type === 'pointerup') {
+      if (on) { if (Math.abs(dx) > 24) open = dx < 0; }
+      else if (Math.hypot(e.clientX - x, e.clientY - y) < 8) open = !open;
+    }
+    if (open) openFood(row); else row.classList.remove('open');
+  }
+  $('meal').addEventListener('pointerup', endSlide);
+  $('meal').addEventListener('pointercancel', endSlide);
+
   $('meal-tabs').addEventListener('click', e => {
     const tab = e.target.closest('button');
     if (tab) { meal = tab.dataset.meal; showMeal(); }
