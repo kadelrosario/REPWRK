@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="styles.css?v=49">
+<link rel="stylesheet" href="styles.css?v=50">
 </head>
 <body>
 <div class="device" id="device">
@@ -262,7 +262,17 @@
 
     <section class="weigh-history" aria-labelledby="history-title">
       <h2 id="history-title">History</h2>
-      <ol id="weigh-list" tabindex="0" aria-labelledby="history-title"></ol>
+      <div class="periods" id="periods" role="group" aria-label="Show weights from">
+        <button type="button" data-period="week">This Week</button>
+        <button type="button" data-period="last">Last Week</button>
+        <button type="button" data-period="30">30 Days</button>
+        <button type="button" data-period="90">90 Days</button>
+      </div>
+      <div class="weigh-list" id="weigh-list" role="group" aria-labelledby="history-title"></div>
+      <div class="swipe-more" id="swipe-more">
+        <button type="button" id="swipe-hint"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M10.500 5.500L4 12l6.500 6.500"/></svg><span></span></button>
+        <div class="page-dots" id="page-dots" aria-hidden="true"></div>
+      </div>
     </section>
 
     <section class="progress" aria-labelledby="progress-title">
@@ -447,6 +457,6 @@
 </div>
 <script src="articles.js?v=2"></script>
 <script src="foods.js?v=4"></script>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

@@ -1157,19 +1157,88 @@
     count($('weigh-now'));
     for (const button of $('units').children) button.setAttribute('aria-pressed', button.dataset.unit === weightUnit());
 
-    // Newest first, each with what changed since the time before.
+    if (opening) period = 'week';
+    showHistory(opening);
+    drawChart(opening);
+  }
+
+  // The weights of the chosen period, newest first, each with what changed since the
+  // time before. Eight fit on a page; the older ones are a swipe away.
+  const PERIODS = {
+    week: () => [sundayOf(today()), 'this week'],
+    last: () => [addDays(sundayOf(today()), -7), 'last week', addDays(sundayOf(today()), -1)],
+    30: () => [addDays(today(), -29), 'in the last 30 days'],
+    90: () => [addDays(today(), -89), 'in the last 90 days'],
+  };
+  const ROWS = 8;
+  let period = 'week';
+  function showHistory(fromStart) {
+    const [first, words, last = today()] = PERIODS[period]();
+    for (const button of $('periods').children) button.setAttribute('aria-pressed', button.dataset.period === period);
     const all = weights();
-    $('weigh-list').replaceChildren(...all.map(({ key, kg }, i) => {
+    const rows = all.map(({ key, kg }, i) => {
+      if (key < keyOf(first) || key > keyOf(last)) return null;
       const change = i ? weightChange(all[i - 1].kg, kg) : 'First record';
       const way = !/^[−+]/.test(change) ? '' : change[0] === '+' ? 'up' : 'down';
       const label = make('span', 'change ' + way, way ? change.slice(1) : change);
       if (way) label.prepend(make('span', 'spoken', way === 'up' ? 'Gained ' : 'Lost '), way === 'up' ? '▲ ' : '▼ ');
       return make('li', '', make('span', 'when', key === keyOf(today()) ? 'Today' : say(dateOf(key), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })),
         make('b', '', weightText(kg)), label);
-    }).reverse());
-    if (!all.length) $('weigh-list').append(make('li', 'none', 'No weight recorded yet'));
-    if (opening) $('weigh-list').scrollTop = 0;
-    drawChart(opening);
+    }).filter(Boolean).reverse();
+    const list = $('weigh-list');
+    const at = list.scrollLeft;
+    const pages = Array.from({ length: Math.ceil(rows.length / ROWS) }, (_, i) => make('ol', '', ...rows.slice(i * ROWS, (i + 1) * ROWS)));
+    list.replaceChildren(...(pages.length ? pages : [make('p', 'none', `No weight recorded ${words}`)]));
+    list.scrollLeft = fromStart ? 0 : at;
+    if (pages.length > 1) list.tabIndex = 0; else list.removeAttribute('tabindex');
+    $('swipe-more').classList.toggle('off', pages.length < 2);
+    $('swipe-hint').disabled = pages.length < 2;
+    $('page-dots').replaceChildren(...pages.map(() => make('i')));
+    markPage();
+  }
+  const pageOf = list => Math.round(list.scrollLeft / (list.clientWidth || 1));
+  function markPage() {
+    const page = pageOf($('weigh-list')), dots = [...$('page-dots').children];
+    const atEnd = dots.length > 1 && page >= dots.length - 1;
+    dots.forEach((dot, i) => dot.classList.toggle('on', i === page));
+    $('swipe-more').classList.toggle('end', atEnd);
+    const words = atEnd ? 'Swipe right for newer records' : 'Swipe left for older records';
+    if ($('swipe-hint').lastChild.textContent !== words) $('swipe-hint').lastChild.textContent = words;
+  }
+  function goToPage(page) {
+    $('weigh-list').scrollTo({ left: page * $('weigh-list').clientWidth, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
+  $('weigh-list').addEventListener('scroll', markPage, { passive: true });
+  $('swipe-hint').addEventListener('click', () => goToPage(pageOf($('weigh-list')) + ($('swipe-more').classList.contains('end') ? -1 : 1)));
+  $('periods').addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button || button.dataset.period === period) return;
+    period = button.dataset.period;
+    showHistory(true);
+    restart($('weigh-list'), 'fresh');
+  });
+  // Fingers swipe the pages natively; this lets a mouse drag them too.
+  {
+    const list = $('weigh-list');
+    let hold = null, settle;
+    list.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button || $('swipe-hint').disabled) return;
+      clearTimeout(settle);
+      hold = { x: e.clientX, left: list.scrollLeft, page: pageOf(list) };
+      list.setPointerCapture(e.pointerId);
+      list.classList.add('dragging');
+    });
+    list.addEventListener('pointermove', e => { if (hold) list.scrollLeft = hold.left - (e.clientX - hold.x) / fit; });
+    const release = e => {
+      if (!hold) return;
+      const moved = (e.clientX - hold.x) / fit;
+      const page = hold.page - (Math.abs(moved) > 40 ? Math.sign(moved) : 0);
+      hold = null;
+      goToPage(Math.max(0, Math.min($('page-dots').children.length - 1, page)));
+      settle = setTimeout(() => list.classList.remove('dragging'), 500);
+    };
+    list.addEventListener('pointerup', release);
+    list.addEventListener('pointercancel', release);
   }
 
   $('units').addEventListener('click', e => {
@@ -1195,9 +1264,10 @@
     picked = today(); // the homepage opens on what was just recorded
     $('weigh-input').value = '';
     $('weigh-input').blur(); // puts the keyboard away
+    if (period === 'last') period = 'week'; // so that it is in the list
     showWeight();
-    $('weigh-list').scrollTop = 0;
-    restart($('weigh-list').firstChild, 'new');
+    $('weigh-list').scrollLeft = 0;
+    restart($('weigh-list').querySelector('li'), 'new');
     toast(again ? `Today’s weight is changed to ${shown.toFixed(1)}${weightUnit()}.` : `${shown.toFixed(1)}${weightUnit()} is recorded for today.`);
   });
 
