@@ -552,6 +552,8 @@ dl .current { color: #fff; background: #ff713333; }
 .periods button::after { content: ""; position: absolute; inset: -5px -3px; }
 .periods [aria-pressed=true] { background: var(--button); color: #fff; }
 .periods button:active { transform: scale(.95); }
+.chart-periods { margin-bottom: 10px; }
+.chart-periods button { color: #fff; }
 /* Always eight records tall, so changing the period never moves the page */
 .weigh-list {
   display: flex; height: 464px; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -589,17 +591,19 @@ dl .current { color: #fff; background: #ff713333; }
 @keyframes fresh-row { from { background: #e9793659; } }
 
 .progress { margin-bottom: calc(60px + 28px + var(--menu-gap)); padding: 14px 0 12px; background: var(--card); animation-delay: .2s; }
-.progress-note { padding: 0 clamp(16px, 5cqw, 22px); color: var(--soft); font-size: 15px; line-height: 1.4; }
+/* Keeps its line when it is empty, so the box never changes size */
+.progress-note { min-height: 21px; padding: 0 clamp(16px, 5cqw, 22px); color: var(--soft); font-size: 15px; line-height: 1.4; }
 .chart { position: relative; margin: 2px clamp(8px, 3cqw, 14px) 0; border-radius: 10px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .chart svg { display: block; }
 .chart .grid { stroke: #ffffff24; }
 .chart .axis { fill: var(--soft); font: 12px var(--body); }
 .chart .line { fill: none; stroke: var(--orange); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.chart .draw { stroke-dasharray: 1; animation: draw 1.2s .3s var(--out) backwards; }
+.chart .draw { stroke-dasharray: 1; animation: draw 1s .1s var(--out) backwards; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .chart .day { fill: var(--orange); stroke: var(--card); stroke-width: 2; }
 .chart .day { paint-order: stroke; }
 .chart .value { fill: #fff; font: 600 14px var(--body); paint-order: stroke; stroke: var(--card); stroke-width: 4px; }
+.chart .nothing-yet { fill: var(--soft); font: 15px var(--body); }
 .chart .cross { stroke: #ffffff8c; }
 .chart .here { fill: #fff; }
 .chart-tip { position: absolute; top: -8px; padding: 6px 10px; border-radius: 8px; background: var(--paper); color: #101713; font-size: 13px; line-height: 18px; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }

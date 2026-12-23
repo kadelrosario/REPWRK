@@ -1153,6 +1153,7 @@
     screen.append($('tracker').content.cloneNode(true));
     const [periods, list, more, hint, pageDots, note, chart, svg, tip] = ['periods', 'weigh-list', 'swipe-more', 'swipe-hint', 'page-dots', 'progress-note', 'chart', 'chart-svg', 'chart-tip']
       .map(part => screen.querySelector('.' + part));
+    const chartPeriods = screen.querySelector('.chart-periods');
     const title = name[0].toUpperCase() + name.slice(1) + ' History';
     screen.querySelector('.weigh-history h2').textContent = title;
     list.setAttribute('aria-label', title);
@@ -1214,6 +1215,12 @@
       showHistory(true);
       restart(list, 'fresh');
     });
+    chartPeriods.addEventListener('click', e => {
+      const button = e.target.closest('button');
+      if (!button || button.dataset.period === chartPeriod) return;
+      chartPeriod = button.dataset.period;
+      drawChart(true);
+    });
     // Fingers swipe the pages natively; this lets a mouse drag them too.
     {
       let hold = null, settle;
@@ -1241,9 +1248,11 @@
     // arrow keys, show the date and number of the nearest day.
     let plotted = []; // [{ x, y, text }, ...]
     let pointed = -1;
+    let chartPeriod = '30'; // chosen apart from the history's, to compare the two
     function drawChart(animate) {
-      const all = records();
-      chart.hidden = !all.length;
+      const [from, words, until = today()] = PERIODS[chartPeriod]();
+      for (const button of chartPeriods.children) button.setAttribute('aria-pressed', button.dataset.period === chartPeriod);
+      const all = records().filter(({ key }) => key >= keyOf(from) && key <= keyOf(until));
       const width = svg.clientWidth, height = 230;
       const box = { left: 40, right: width - 22, top: 30, bottom: height - 28 };
       const add = (tag, attributes, text) => {
@@ -1258,11 +1267,14 @@
       plotted = [];
       const first = all[0], last = all[all.length - 1];
       const short = key => say(dateOf(key), { month: 'short', day: 'numeric' });
-      note.textContent = !first ? 'Your progress shows here once you record your ' + name + '.'
-        : first === last ? 'Record your ' + name + ' on another day to see your progress.'
-        : difference(first.value, last.value) + ' since ' + short(first.key);
+      note.textContent = !first ? '' : first === last ? 'Only one record ' + words : difference(first.value, last.value) + ' ' + words;
+      if (first) chart.tabIndex = 0; else chart.removeAttribute('tabindex');
+      if (!first) {
+        chart.setAttribute('aria-label', `No ${name} recorded ${words}`);
+        add('text', { class: 'nothing-yet', x: '50%', y: height / 2, 'text-anchor': 'middle' }, `No ${name} recorded ${words}`);
+      }
       if (!first || !width) return;
-      chart.setAttribute('aria-label', `Line chart of your ${name}. ${short(first.key)}: ${text(first.value)}. ${short(last.key)}: ${text(last.value)}. Every record is in the history above.`);
+      chart.setAttribute('aria-label', `Line chart of your ${name} ${words}. ${short(first.key)}: ${text(first.value)}. ${short(last.key)}: ${text(last.value)}. The arrow keys go through every record.`);
 
       // Two to five round numbers up the side, with the line between them.
       const values = all.map(day => number(day.value));
@@ -1327,13 +1339,14 @@
 
     return {
       show(opening) {
-        if (opening) period = 'week';
+        if (opening) { period = 'week'; chartPeriod = '30'; }
         showHistory(opening);
         drawChart(opening);
       },
       // Shows today's new record at the top of the list.
       added() {
         if (period === 'last') { period = 'week'; showHistory(); }
+        if (chartPeriod === 'last') { chartPeriod = 'week'; drawChart(); }
         list.scrollLeft = 0;
         restart(list.querySelector('li'), 'new');
       },
